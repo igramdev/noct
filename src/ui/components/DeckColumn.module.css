@@ -1,0 +1,6 @@
+.column {
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

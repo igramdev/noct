@@ -1,0 +1,38 @@
+.bar {
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding: var(--sp-2) 14px;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.label {
+  font-size: 9px;
+  color: var(--dim);
+  letter-spacing: 2px;
+  flex-shrink: 0;
+  margin-right: var(--sp-1);
+}
+
+.list {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.empty {
+  font-size: 10px;
+  color: var(--dim);
+  font-style: italic;
+  padding: 0 var(--sp-2);
+}
+
+.chip {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  background: var(--panel-2);
+}

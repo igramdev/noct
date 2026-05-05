@@ -1,0 +1,101 @@
+.bar {
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: 1fr 380px 1fr;
+  align-items: center;
+  padding: 0 var(--sp-5);
+  gap: var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+
+.meters {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.meterLabel {
+  font-size: 9px;
+  color: var(--dim);
+  letter-spacing: 1.5px;
+}
+
+.meterBar {
+  width: 50px;
+  height: 6px;
+  background: var(--panel-2);
+  position: relative;
+  overflow: hidden;
+}
+
+.meterFill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.05s linear;
+}
+
+.meterMid .meterFill { background: var(--warn); }
+.meterHigh .meterFill { background: var(--accent-2); }
+
+.xfaderWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.xfaderLabels {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--dim);
+}
+
+.labelA { color: var(--accent); }
+.labelB { color: var(--accent-2); }
+
+.xfader {
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: linear-gradient(to right, var(--accent), var(--accent-2));
+  outline: none;
+  cursor: pointer;
+}
+
+.xfader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 28px;
+  background: var(--ink);
+  cursor: grab;
+}
+
+.xfader::-moz-range-thumb {
+  width: 18px;
+  height: 28px;
+  background: var(--ink);
+  cursor: grab;
+  border: none;
+  border-radius: 0;
+}
+
+.right {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: flex-end;
+}

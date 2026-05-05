@@ -1,0 +1,85 @@
+.panel {
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.target {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--dim);
+}
+
+.target b { color: var(--accent); }
+
+.log {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+}
+
+.quickPrompts {
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.inputWrap {
+  padding: var(--sp-3);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: inherit;
+  font-size: 12px;
+  resize: none;
+  min-height: 50px;
+  outline: none;
+}
+
+.input:focus { border-color: var(--accent); }
+
+.controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.modeSelect {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 6px;
+  font-family: inherit;
+  font-size: 10px;
+  flex: 1;
+}

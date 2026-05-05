@@ -1,0 +1,60 @@
+.topbar {
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sp-4);
+  gap: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.logo {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+
+.accent { color: var(--accent); }
+
+.version {
+  color: var(--dim);
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-left: var(--sp-2);
+}
+
+.status {
+  display: flex;
+  gap: 14px;
+  margin-left: auto;
+  align-items: center;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dim);
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.dotOn {
+  background: var(--accent-2);
+  box-shadow: 0 0 6px var(--accent-2);
+}
+
+.bpmReadout {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-style: italic;
+  color: var(--accent-2);
+  min-width: 60px;
+  text-align: right;
+}

@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NOCT — AI VJ</title>
+<!-- Add ?mode=output to open the output-only window for a projector -->
+
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --panel: #111114;
+    --panel-2: #16161a;
+    --line: #24242a;
+    --ink: #e8e6e0;
+    --dim: #6b6a64;
+    --accent: #ff4d2e;
+    --accent-2: #c8ff00;
+    --warn: #ffb020;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; font-size: 12px; -webkit-font-smoothing: antialiased; }
+
+  #app { display: grid; grid-template-columns: 320px 1fr 360px; grid-template-rows: 36px 1fr 56px 90px; height: 100vh; gap: 1px; background: var(--line); }
+
+  /* TOP BAR */
+  .topbar { grid-column: 1 / -1; background: var(--panel); display: flex; align-items: center; padding: 0 14px; gap: 16px; border-bottom: 1px solid var(--line); }
+  .logo { font-family: 'Bodoni Moda', 'Didot', serif; font-style: italic; font-weight: 700; font-size: 18px; letter-spacing: -0.5px; color: var(--ink); }
+  .logo span { color: var(--accent); }
+  .status { display: flex; gap: 14px; margin-left: auto; align-items: center; color: var(--dim); font-size: 11px; }
+  .status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); display: inline-block; margin-right: 5px; vertical-align: middle; }
+  .status .dot.on { background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+  .status .dot.warn { background: var(--warn); }
+  .bpm-readout { font-family: 'Bodoni Moda', serif; font-size: 16px; font-style: italic; color: var(--accent-2); min-width: 60px; text-align: right; }
+
+  /* LEFT — DECKS */
+  .left { background: var(--panel); display: flex; flex-direction: column; overflow: hidden; }
+  .deck { flex: 1; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); padding: 12px; gap: 8px; min-height: 0; }
+  .deck-head { display: flex; align-items: center; justify-content: space-between; }
+  .deck-label { font-size: 10px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+  .deck-label b { color: var(--accent); font-weight: 700; }
+  .deck.b .deck-label b { color: var(--accent-2); }
+  .deck-name { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 14px; color: var(--ink); }
+  .deck-thumb { aspect-ratio: 16/9; background: #000; border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .deck-thumb canvas { width: 100%; height: 100%; display: block; }
+  .deck-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+  .btn { background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 5px 8px; font-family: inherit; font-size: 10px; cursor: pointer; letter-spacing: 1px; text-transform: uppercase; transition: all 0.1s; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.active { background: var(--accent); border-color: var(--accent); color: #000; }
+  .deck.b .btn.active { background: var(--accent-2); border-color: var(--accent-2); color: #000; }
+  .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .preset-grid .btn { padding: 6px 0; font-size: 10px; }
+
+  /* CENTER — OUTPUT + CROSSFADER */
+  .center { background: #000; display: flex; flex-direction: column; min-width: 0; }
+  .output-wrap { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+  #output-canvas { width: 100%; height: 100%; display: block; }
+  .output-overlay { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; pointer-events: none; }
+  .badge { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15); padding: 4px 8px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; backdrop-filter: blur(8px); }
+  .badge.live { color: var(--accent); border-color: var(--accent); }
+  .fullscreen-btn { position: absolute; top: 12px; right: 12px; pointer-events: auto; }
+
+  /* RIGHT — CHAT */
+  .right { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .chat-head { padding: 12px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  .chat-head h3 { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 16px; font-weight: 400; }
+  .chat-head .target { font-size: 10px; letter-spacing: 1.5px; color: var(--dim); }
+  .chat-head .target b { color: var(--accent); }
+  .chat-head .target.b b { color: var(--accent-2); }
+  .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .chat-log::-webkit-scrollbar { width: 4px; }
+  .chat-log::-webkit-scrollbar-thumb { background: var(--line); }
+  .msg { font-size: 12px; line-height: 1.5; padding: 8px 10px; border-left: 2px solid; word-wrap: break-word; }
+  .msg.user { border-color: var(--accent); background: rgba(255,77,46,0.05); }
+  .msg.ai { border-color: var(--accent-2); background: rgba(200,255,0,0.04); }
+  .msg.sys { border-color: var(--dim); color: var(--dim); font-style: italic; }
+  .msg .role { font-size: 9px; letter-spacing: 2px; color: var(--dim); margin-bottom: 4px; text-transform: uppercase; }
+  .msg pre { margin-top: 6px; font-size: 10px; color: var(--dim); white-space: pre-wrap; max-height: 100px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.3); }
+  .quick-prompts { padding: 8px 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px; }
+  .quick-prompts .qp { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 5px 8px; font-family: inherit; font-size: 10px; cursor: pointer; }
+  .quick-prompts .qp:hover { border-color: var(--accent); color: var(--accent); }
+  .chat-input-wrap { padding: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .chat-input { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 8px 10px; font-family: inherit; font-size: 12px; resize: none; min-height: 50px; outline: none; }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-controls { display: flex; gap: 6px; align-items: center; }
+  .chat-controls select { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 6px; font-family: inherit; font-size: 10px; flex: 1; }
+  .chat-send { background: var(--accent); color: #000; border: none; padding: 8px 14px; font-family: inherit; font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-transform: uppercase; font-weight: 700; }
+  .chat-send:disabled { background: var(--dim); cursor: not-allowed; }
+
+  /* SCENE BAR */
+  .scenes { grid-column: 1 / -1; background: var(--panel); border-top: 1px solid var(--line); display: flex; align-items: center; padding: 8px 14px; gap: 6px; overflow-x: auto; }
+  .scenes::-webkit-scrollbar { height: 4px; } .scenes::-webkit-scrollbar-thumb { background: var(--line); }
+  .scenes-label { font-size: 9px; color: var(--dim); letter-spacing: 2px; flex-shrink: 0; margin-right: 4px; }
+  .scene-add { background: var(--accent); color: #000; border: 1px solid var(--accent); padding: 6px 10px; font-family: inherit; font-size: 10px; cursor: pointer; flex-shrink: 0; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; }
+  .scene-add:hover { background: var(--ink); border-color: var(--ink); }
+  .scene-chip { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 6px 10px; font-family: inherit; font-size: 11px; cursor: pointer; flex-shrink: 0; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; transition: all 0.1s; position: relative; }
+  .scene-chip:hover { border-color: var(--accent); }
+  .scene-chip.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .scene-chip .scene-x { color: var(--dim); font-size: 14px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: 0; transition: opacity 0.1s; }
+  .scene-chip:hover .scene-x { opacity: 1; }
+  .scene-chip.active .scene-x { color: #000; opacity: 0.6; }
+  .scene-chip .scene-x:hover { opacity: 1; color: var(--accent); }
+  .scene-chip.active .scene-x:hover { color: #fff; opacity: 1; }
+  .scenes-empty { font-size: 10px; color: var(--dim); font-style: italic; padding: 0 8px; }
+
+  /* BOTTOM — XFADE + AUDIO */
+  .bottom { grid-column: 1 / -1; background: var(--panel); display: grid; grid-template-columns: 1fr 380px 1fr; align-items: center; padding: 0 20px; gap: 24px; border-top: 1px solid var(--line); }
+  .audio-meters { display: flex; gap: 12px; align-items: center; }
+  .meter { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .meter-label { font-size: 9px; color: var(--dim); letter-spacing: 1.5px; }
+  .meter-bar { width: 50px; height: 6px; background: var(--panel-2); position: relative; overflow: hidden; }
+  .meter-fill { position: absolute; left: 0; top: 0; height: 100%; background: var(--accent); transition: width 0.05s linear; width: 0%; }
+  .meter.mid .meter-fill { background: var(--warn); }
+  .meter.high .meter-fill { background: var(--accent-2); }
+  .xfader-wrap { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .xfader-labels { display: flex; justify-content: space-between; width: 100%; font-size: 10px; letter-spacing: 2px; color: var(--dim); }
+  .xfader-labels .a { color: var(--accent); }
+  .xfader-labels .b { color: var(--accent-2); }
+  .xfader { width: 100%; -webkit-appearance: none; appearance: none; height: 4px; background: linear-gradient(to right, var(--accent), var(--accent-2)); outline: none; cursor: pointer; }
+  .xfader::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 28px; background: var(--ink); cursor: grab; }
+  .xfader::-moz-range-thumb { width: 18px; height: 28px; background: var(--ink); cursor: grab; border: none; border-radius: 0; }
+  .right-controls { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+
+  /* MODAL */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal.open { display: flex; }
+  .modal-content { background: var(--panel); border: 1px solid var(--line); padding: 24px; max-width: 500px; width: 90%; }
+  .modal h2 { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 22px; margin-bottom: 8px; font-weight: 400; }
+  .modal p { color: var(--dim); margin-bottom: 16px; line-height: 1.6; }
+  .modal input { width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 10px; font-family: inherit; font-size: 12px; margin-bottom: 12px; outline: none; }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  .help { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.85); border: 1px solid var(--line); padding: 12px 16px; font-size: 10px; color: var(--dim); line-height: 1.7; display: none; backdrop-filter: blur(8px); z-index: 50; max-height: calc(100% - 40px); overflow-y: auto; }
+  .help.show { display: block; }
+  .help b { color: var(--accent-2); }
+
+  @media (max-width: 1100px) {
+    #app { grid-template-columns: 280px 1fr 320px; }
+  }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,700;1,400;1,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">N<span>O</span>CT <span style="color:var(--dim); font-style:normal; font-family:'JetBrains Mono'; font-size:10px; letter-spacing:2px; margin-left:8px;">— AI · VJ · v1.1</span></div>
+    <div class="status">
+      <span><span class="dot" id="mic-dot"></span>MIC</span>
+      <span><span class="dot" id="api-dot"></span>API</span>
+      <span><span class="dot" id="out-dot"></span>OUTPUT</span>
+      <span>BPM</span>
+      <span class="bpm-readout" id="bpm-readout">—</span>
+      <button class="btn" id="output-btn" style="margin-left:8px; background:var(--accent); color:#000; border-color:var(--accent);">⧉ OPEN OUTPUT</button>
+    </div>
+  </div>
+
+  <!-- LEFT — DECKS -->
+  <div class="left">
+    <div class="deck a" data-deck="A">
+      <div class="deck-head">
+        <span class="deck-label">DECK <b>A</b></span>
+        <span class="deck-name" id="name-A">tunnel</span>
+      </div>
+      <div class="deck-thumb"><canvas id="thumb-A"></canvas></div>
+      <div class="preset-grid" id="presets-A"></div>
+      <div class="deck-actions">
+        <button class="btn" data-action="target" data-deck="A">Chat → A</button>
+        <button class="btn" data-action="copy" data-deck="A">Copy GLSL</button>
+      </div>
+    </div>
+    <div class="deck b" data-deck="B">
+      <div class="deck-head">
+        <span class="deck-label">DECK <b>B</b></span>
+        <span class="deck-name" id="name-B">grid</span>
+      </div>
+      <div class="deck-thumb"><canvas id="thumb-B"></canvas></div>
+      <div class="preset-grid" id="presets-B"></div>
+      <div class="deck-actions">
+        <button class="btn" data-action="target" data-deck="B">Chat → B</button>
+        <button class="btn" data-action="copy" data-deck="B">Copy GLSL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER — OUTPUT -->
+  <div class="center">
+    <div class="output-wrap">
+      <canvas id="output-canvas"></canvas>
+      <div class="output-overlay">
+        <span class="badge live">● LIVE</span>
+        <span class="badge" id="fps-badge">— FPS</span>
+      </div>
+      <button class="btn fullscreen-btn" id="fullscreen-btn">⛶ FULL</button>
+      <div class="help" id="help-panel">
+        <div><b>SPACE</b> tap tempo</div>
+        <div><b>←/→</b> crossfader</div>
+        <div><b>1–8</b> deck A preset</div>
+        <div><b>Q–I</b> deck B preset</div>
+        <div><b>F</b> fullscreen (this view)</div>
+        <div><b>H</b> toggle help</div>
+        <div><b>M</b> toggle mic</div>
+        <div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--line);"><b>SCENES</b></div>
+        <div>+ SAVE = 現在の状態を保存</div>
+        <div>クリックでシーン呼び出し</div>
+        <div>×で削除、ダブルクリックで改名</div>
+        <div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--line);"><b>OUTPUT WINDOW</b></div>
+        <div>F / dblclick = fullscreen</div>
+        <div>M = output's own mic</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT — CHAT -->
+  <div class="right">
+    <div class="chat-head">
+      <h3>AI Director</h3>
+      <span class="target" id="chat-target">→ <b>DECK A</b></span>
+    </div>
+    <div class="chat-log" id="chat-log">
+      <div class="msg sys"><div class="role">SYSTEM</div>APIキーを設定してから話しかけてください。「もっと赤く」「ビートに合わせて脈動させて」など自然な日本語でOK。</div>
+    </div>
+    <div class="quick-prompts" id="quick-prompts"></div>
+    <div class="chat-input-wrap">
+      <textarea class="chat-input" id="chat-input" placeholder="例: もっと暗くして、低音で揺らして" rows="2"></textarea>
+      <div class="chat-controls">
+        <select id="chat-mode">
+          <option value="edit">Edit current shader</option>
+          <option value="generate">Generate new from scratch</option>
+          <option value="mix">Mix A + B into new shader</option>
+          <option value="edit-scene">Edit whole scene (A + B)</option>
+        </select>
+        <button class="chat-send" id="chat-send">SEND</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE BAR -->
+  <div class="scenes">
+    <span class="scenes-label">SCENES →</span>
+    <button class="scene-add" id="scene-add">+ SAVE</button>
+    <div id="scene-list" style="display:flex; gap:6px;"></div>
+  </div>
+
+  <!-- BOTTOM — XFADER -->
+  <div class="bottom">
+    <div class="audio-meters">
+      <div class="meter low"><div class="meter-bar"><div class="meter-fill" id="m-low"></div></div><div class="meter-label">LOW</div></div>
+      <div class="meter mid"><div class="meter-bar"><div class="meter-fill" id="m-mid"></div></div><div class="meter-label">MID</div></div>
+      <div class="meter high"><div class="meter-bar"><div class="meter-fill" id="m-high"></div></div><div class="meter-label">HIGH</div></div>
+      <button class="btn" id="mic-btn">▶ MIC</button>
+    </div>
+    <div class="xfader-wrap">
+      <div class="xfader-labels"><span class="a">DECK A</span><span>CROSSFADE</span><span class="b">DECK B</span></div>
+      <input type="range" id="xfader" class="xfader" min="0" max="1" step="0.001" value="0">
+    </div>
+    <div class="right-controls">
+      <button class="btn" id="tap-btn">TAP TEMPO</button>
+      <button class="btn" id="help-btn">? HELP</button>
+      <button class="btn" id="api-btn">⚙ API KEY</button>
+    </div>
+  </div>
+</div>
+
+<!-- API KEY MODAL -->
+<div class="modal" id="api-modal">
+  <div class="modal-content">
+    <h2>Anthropic API Key</h2>
+    <p>AIチャットでGLSLを生成するにはAPIキーが必要です。<br>
+    キーはブラウザのローカルストレージにのみ保存され、サーバーには送信されません。<br>
+    <span style="color:var(--warn)">※注意: ブラウザから直接APIを呼ぶ簡易実装です。本番運用ではプロキシサーバー経由を推奨。</span></p>
+    <input type="password" id="api-key-input" placeholder="sk-ant-...">
+    <div class="modal-actions">
+      <button class="btn" id="api-cancel">CANCEL</button>
+      <button class="btn" id="api-save" style="background:var(--accent); color:#000; border-color:var(--accent);">SAVE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   NOCT — AI VJ
+   Single-file VJ application with WebGL2 + Web Audio + Anthropic API
+
+   MODES:
+   - main mode (default)         : full UI for VJ control
+   - output mode (?mode=output)  : black fullscreen, output canvas only
+                                   sync via BroadcastChannel('noct-vj')
+   ============================================================ */
+
+// ---------- MODE DETECTION ----------
+const URL_MODE = new URLSearchParams(location.search).get('mode');
+const IS_OUTPUT = URL_MODE === 'output';
+
+if (IS_OUTPUT) {
+  // Replace the entire UI with a fullscreen black canvas
+  document.body.innerHTML = `
+    <style>
+      html,body{margin:0;padding:0;background:#000;overflow:hidden;cursor:none;height:100%;width:100%;}
+      #out{position:fixed;inset:0;width:100vw;height:100vh;display:block;}
+      #blend{position:fixed;inset:0;width:100vw;height:100vh;display:block;pointer-events:none;}
+      #status{position:fixed;top:8px;left:8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:rgba(255,255,255,0.4);background:rgba(0,0,0,0.5);padding:4px 8px;letter-spacing:1.5px;z-index:10;transition:opacity 0.3s;}
+      #status.hide{opacity:0;}
+      .err{color:#ff4d2e;}
+    </style>
+    <canvas id="out"></canvas>
+    <canvas id="blend"></canvas>
+    <div id="status">NOCT OUTPUT — waiting for main…</div>
+  `;
+}
+
+
+// ---------- PRESET SHADERS (8) ----------
+// All shaders share these uniforms:
+// uniform float u_time;     // seconds since start
+// uniform vec2  u_resolution;
+// uniform float u_low;      // 0..1 bass energy
+// uniform float u_mid;      // 0..1 mids
+// uniform float u_high;     // 0..1 highs
+// uniform float u_bpm;      // current BPM (default 120)
+// uniform float u_beat;     // 0..1 phase within current beat
+
+const PRESETS = [
+  { name: 'tunnel', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  float a = atan(uv.y, uv.x);
+  float r = length(uv);
+  float t = u_time*0.6 + u_low*2.0;
+  float v = sin(1.0/r * 6.0 + t) * cos(a*8.0 + t);
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.0,4.0) + v + u_mid*3.0);
+  col *= smoothstep(0.0, 0.3, r);
+  col += u_high * 0.4 * sin(a*20.0);
+  gl_FragColor = vec4(col, 1.0);
+}`},
+  { name: 'grid', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy;
+  uv.x *= u_resolution.x/u_resolution.y;
+  vec2 g = fract(uv*8.0 + vec2(u_time*0.2, 0.0)) - 0.5;
+  float d = max(abs(g.x), abs(g.y));
+  float line = smoothstep(0.5, 0.45, d);
+  float pulse = step(0.5, fract(u_beat));
+  vec3 col = mix(vec3(0.05), vec3(1.0,0.3,0.1)*pulse + vec3(0.1,0.6,1.0)*(1.0-pulse), line);
+  col += u_low*0.3;
+  gl_FragColor = vec4(col,1.0);
+}`},
+  { name: 'plasma', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy * 4.0;
+  float t = u_time*0.5 + u_low;
+  float v = sin(uv.x + t) + sin(uv.y*1.3 + t*1.1) + sin((uv.x+uv.y)*0.7 + t*0.9);
+  v += sin(length(uv-2.0)*3.0 - t*2.0) * (0.5 + u_mid);
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.1,4.2) + v*1.5);
+  gl_FragColor = vec4(col, 1.0);
+}`},
+  { name: 'circles', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  float r = length(uv);
+  float n = 12.0;
+  float ring = abs(fract(r*n - u_time*0.5 - u_low*2.0) - 0.5);
+  float v = smoothstep(0.1, 0.0, ring);
+  vec3 col = vec3(v) * (0.6 + 0.4*sin(u_time + r*5.0));
+  col.r += u_low*0.6;
+  col.b += u_high*0.5;
+  gl_FragColor = vec4(col,1.0);
+}`},
+  { name: 'noise', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy;
+  vec2 g = floor(uv * (20.0 + u_high*40.0) + u_time*8.0);
+  float h = hash(g + floor(u_time*4.0));
+  vec3 col = vec3(h) * (0.3 + u_low*0.7);
+  if (h > 0.95) col = vec3(1.0,0.2,0.0);
+  gl_FragColor = vec4(col,1.0);
+}`},
+  { name: 'liquid', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  for(float i=1.0; i<5.0; i++){
+    uv.x += 0.3/i * sin(i*2.5*uv.y + u_time + u_low*3.0);
+    uv.y += 0.3/i * cos(i*2.0*uv.x + u_time*0.8);
+  }
+  vec3 col = 0.5 + 0.5*sin(u_time + uv.xyx + vec3(0.0,2.0,4.0));
+  col *= 0.7 + u_mid*0.6;
+  gl_FragColor = vec4(col,1.0);
+}`},
+  { name: 'bars', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+float hash(float x){ return fract(sin(x*12.9898)*43758.5453); }
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy;
+  float b = floor(uv.x*32.0);
+  float h = hash(b + floor(u_time*2.0)) * (0.3 + u_low*0.7 + u_mid*0.5);
+  float bar = step(uv.y, h);
+  vec3 col = mix(vec3(0.02), vec3(1.0,0.95,0.85), bar);
+  col.r += step(0.5, fract(u_beat))*0.3*bar;
+  gl_FragColor = vec4(col,1.0);
+}`},
+  { name: 'spiral', code: `
+precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  float a = atan(uv.y, uv.x);
+  float r = length(uv);
+  float v = sin(a*6.0 + log(r)*8.0 + u_time*2.0 + u_low*4.0);
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.0,4.0) + v + u_high*2.0);
+  col *= smoothstep(0.0, 0.1, r);
+  gl_FragColor = vec4(col, 1.0);
+}`},
+];
+
+// ---------- WEBGL UTILITIES ----------
+const VERT = `attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos,0.0,1.0); }`;
+
+class ShaderRenderer {
+  constructor(canvas){
+    this.canvas = canvas;
+    this.gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: false });
+    this.program = null;
+    this.uniforms = {};
+    this.lastError = null;
+
+    const gl = this.gl;
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+  }
+
+  compile(fragSrc){
+    const gl = this.gl;
+    const vs = this._shader(gl.VERTEX_SHADER, VERT);
+    if (!vs) return false;
+    const fs = this._shader(gl.FRAGMENT_SHADER, fragSrc);
+    if (!fs) { gl.deleteShader(vs); return false; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)){
+      this.lastError = 'Link error: ' + gl.getProgramInfoLog(prog);
+      gl.deleteProgram(prog);
+      return false;
+    }
+    if (this.program) gl.deleteProgram(this.program);
+    this.program = prog;
+    this.uniforms = {
+      u_time: gl.getUniformLocation(prog, 'u_time'),
+      u_resolution: gl.getUniformLocation(prog, 'u_resolution'),
+      u_low: gl.getUniformLocation(prog, 'u_low'),
+      u_mid: gl.getUniformLocation(prog, 'u_mid'),
+      u_high: gl.getUniformLocation(prog, 'u_high'),
+      u_bpm: gl.getUniformLocation(prog, 'u_bpm'),
+      u_beat: gl.getUniformLocation(prog, 'u_beat'),
+    };
+    const posLoc = gl.getAttribLocation(prog, 'a_pos');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    this.lastError = null;
+    return true;
+  }
+
+  _shader(type, src){
+    const gl = this.gl;
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){
+      this.lastError = 'Compile error: ' + gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  }
+
+  resize(w, h){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.floor(w * dpr);
+    this.canvas.height = Math.floor(h * dpr);
+    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  render(state){
+    if (!this.program) return;
+    const gl = this.gl;
+    gl.useProgram(this.program);
+    gl.uniform1f(this.uniforms.u_time, state.time);
+    gl.uniform2f(this.uniforms.u_resolution, this.canvas.width, this.canvas.height);
+    gl.uniform1f(this.uniforms.u_low, state.low);
+    gl.uniform1f(this.uniforms.u_mid, state.mid);
+    gl.uniform1f(this.uniforms.u_high, state.high);
+    gl.uniform1f(this.uniforms.u_bpm, state.bpm);
+    gl.uniform1f(this.uniforms.u_beat, state.beat);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+}
+
+// ---------- AUDIO ANALYZER ----------
+class AudioAnalyzer {
+  constructor(){
+    this.ctx = null;
+    this.analyser = null;
+    this.data = null;
+    this.low = 0; this.mid = 0; this.high = 0;
+    this.smoothLow = 0; this.smoothMid = 0; this.smoothHigh = 0;
+    this.active = false;
+
+    // BPM detection
+    this.energyHistory = [];
+    this.lastBeatTime = 0;
+    this.beatTimes = [];
+    this.bpm = 120;
+    this.beatPhase = 0;
+    this.tapTimes = [];
+  }
+
+  async start(){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = this.ctx.createMediaStreamSource(stream);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.analyser.smoothingTimeConstant = 0.4;
+      src.connect(this.analyser);
+      this.data = new Uint8Array(this.analyser.frequencyBinCount);
+      this.active = true;
+      this.stream = stream;
+      return true;
+    } catch(e){
+      console.error('Mic error', e);
+      return false;
+    }
+  }
+
+  stop(){
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    if (this.ctx) this.ctx.close();
+    this.active = false;
+    this.low = this.mid = this.high = 0;
+  }
+
+  update(now){
+    // Always advance beat phase from current bpm
+    const beatDur = 60 / this.bpm;
+    this.beatPhase = (now / 1000 % beatDur) / beatDur;
+
+    if (!this.active || !this.analyser) return;
+
+    this.analyser.getByteFrequencyData(this.data);
+    const n = this.data.length;
+    // Bin sizes: 0..2 = low (~0-200Hz), 2..20 = mid, 20..end = high
+    let l=0, m=0, h=0;
+    const lEnd = Math.floor(n*0.04);
+    const mEnd = Math.floor(n*0.20);
+    for (let i=0;i<lEnd;i++) l += this.data[i];
+    for (let i=lEnd;i<mEnd;i++) m += this.data[i];
+    for (let i=mEnd;i<n;i++) h += this.data[i];
+    this.low = l / (lEnd*255);
+    this.mid = m / ((mEnd-lEnd)*255);
+    this.high = h / ((n-mEnd)*255);
+
+    // Smooth
+    const k = 0.3;
+    this.smoothLow = this.smoothLow*(1-k) + this.low*k;
+    this.smoothMid = this.smoothMid*(1-k) + this.mid*k;
+    this.smoothHigh = this.smoothHigh*(1-k) + this.high*k;
+
+    // BPM: simple energy-flux detection on lows
+    this.energyHistory.push(this.low);
+    if (this.energyHistory.length > 43) this.energyHistory.shift();
+    const avg = this.energyHistory.reduce((a,b)=>a+b,0)/this.energyHistory.length;
+    if (this.low > avg*1.4 && this.low > 0.25 && (now - this.lastBeatTime) > 250){
+      const interval = now - this.lastBeatTime;
+      if (interval > 250 && interval < 1500 && this.lastBeatTime > 0){
+        this.beatTimes.push(interval);
+        if (this.beatTimes.length > 8) this.beatTimes.shift();
+        // Median for stability
+        if (this.beatTimes.length >= 4){
+          const sorted = [...this.beatTimes].sort((a,b)=>a-b);
+          const median = sorted[Math.floor(sorted.length/2)];
+          const newBpm = 60000 / median;
+          if (newBpm > 60 && newBpm < 200){
+            this.bpm = this.bpm*0.7 + newBpm*0.3;
+          }
+        }
+      }
+      this.lastBeatTime = now;
+    }
+  }
+
+  tap(now){
+    this.tapTimes.push(now);
+    if (this.tapTimes.length > 5) this.tapTimes.shift();
+    if (this.tapTimes.length >= 2){
+      const intervals = [];
+      for (let i=1;i<this.tapTimes.length;i++) intervals.push(this.tapTimes[i]-this.tapTimes[i-1]);
+      const avg = intervals.reduce((a,b)=>a+b,0)/intervals.length;
+      if (avg > 250 && avg < 1500) this.bpm = 60000 / avg;
+    }
+  }
+}
+
+// ---------- ANTHROPIC API ----------
+const SYSTEM_PROMPT = `You are NOCT, a VJ shader assistant. You write WebGL fragment shaders (GLSL ES 1.00) for live VJ performance.
+
+CRITICAL OUTPUT RULES:
+1. Respond ONLY with the complete GLSL fragment shader code. No markdown fences, no explanation, no comments outside the code.
+2. The shader MUST start with "precision highp float;" and MUST contain a valid main() that writes to gl_FragColor.
+3. Available uniforms (declare and use as needed):
+   uniform float u_time;       // seconds
+   uniform vec2  u_resolution; // viewport size in pixels
+   uniform float u_low;        // 0..1 bass energy from mic
+   uniform float u_mid;        // 0..1 mids
+   uniform float u_high;       // 0..1 highs
+   uniform float u_beat;       // 0..1 phase within current beat (sawtooth at BPM)
+   uniform float u_bpm;        // current BPM
+4. Use u_low/u_mid/u_high to make visuals reactive to music. Use u_beat with fract/step for rhythmic pulses.
+5. NO textures, NO custom uniforms, NO #version directives. Pure procedural shader only.
+6. Keep it performant for live use (avoid heavy raymarching loops > 32 iterations).
+7. Make it bold and visually striking — this runs in a club.`;
+
+async function callAI(apiKey, userMsg, mode, deckCode, otherDeckCode){
+  let prompt = userMsg;
+  let isSceneMode = false;
+  if (mode === 'edit'){
+    prompt = `Edit this shader based on the request: "${userMsg}"\n\nCurrent shader:\n${deckCode}\n\nReturn the modified complete shader.`;
+  } else if (mode === 'mix'){
+    prompt = `Create a new shader that mixes ideas from these two shaders, guided by: "${userMsg}"\n\nShader A:\n${deckCode}\n\nShader B:\n${otherDeckCode}\n\nReturn a single new complete shader.`;
+  } else if (mode === 'edit-scene'){
+    isSceneMode = true;
+    prompt = `Edit BOTH shaders below as a coordinated scene, guided by: "${userMsg}"\n\nThe two shaders are blended via crossfader, so they should feel related but distinct (e.g. complementary colors, related motion).\n\n=== SHADER A ===\n${deckCode}\n\n=== SHADER B ===\n${otherDeckCode}\n\nReturn BOTH modified shaders in this exact format with no other text:\n=== SHADER A ===\n<complete shader A code>\n=== SHADER B ===\n<complete shader B code>`;
+  } else {
+    prompt = `Create a new VJ shader for: "${userMsg}"\n\nReturn the complete shader.`;
+  }
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-5',
+      max_tokens: isSceneMode ? 4000 : 2000,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+  if (!res.ok){
+    const t = await res.text();
+    throw new Error(`API ${res.status}: ${t}`);
+  }
+  const data = await res.json();
+  let text = data.content.filter(c=>c.type==='text').map(c=>c.text).join('\n');
+
+  if (isSceneMode){
+    // Parse the two-shader response
+    const m = text.match(/===\s*SHADER A\s*===\s*([\s\S]*?)===\s*SHADER B\s*===\s*([\s\S]*)/i);
+    if (!m) {
+      throw new Error('Scene mode: could not parse A/B shaders from response');
+    }
+    const stripFences = (s) => s.replace(/^```(?:glsl|c)?\s*\n?/m, '').replace(/```\s*$/m, '').trim();
+    return { sceneMode: true, codeA: stripFences(m[1]), codeB: stripFences(m[2]) };
+  }
+
+  // Strip code fences if present
+  text = text.replace(/^```(?:glsl|c)?\s*\n?/m, '').replace(/```\s*$/m, '').trim();
+  return text;
+}
+
+// ---------- BROADCAST CHANNEL ----------
+const BC = ('BroadcastChannel' in window) ? new BroadcastChannel('noct-vj') : null;
+
+// ---------- OUTPUT MODE ----------
+function runOutputMode() {
+  const outCanvas = document.getElementById('out');
+  const blendCanvas = document.getElementById('blend');
+  const statusEl = document.getElementById('status');
+  const outR = new ShaderRenderer(outCanvas);
+  const blendR = new ShaderRenderer(blendCanvas);
+
+  // Local audio analyzer (output runs its own — no need to ship audio over channel)
+  const audio = new AudioAnalyzer();
+
+  const decks = {
+    A: { code: PRESETS[0].code },
+    B: { code: PRESETS[1].code },
+  };
+  let xfade = 0;
+  let lastSync = 0;
+
+  outR.compile(decks.A.code);
+  blendR.compile(decks.B.code);
+
+  function resize() {
+    outR.resize(window.innerWidth, window.innerHeight);
+    blendR.resize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Hide status overlay after a few seconds
+  let statusHideTimer = setTimeout(() => statusEl.classList.add('hide'), 4000);
+  function flashStatus(text, isErr) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('err', !!isErr);
+    statusEl.classList.remove('hide');
+    clearTimeout(statusHideTimer);
+    statusHideTimer = setTimeout(() => statusEl.classList.add('hide'), 2500);
+  }
+
+  // Receive sync messages from main
+  if (BC) {
+    BC.onmessage = (ev) => {
+      const m = ev.data;
+      lastSync = performance.now();
+      if (m.type === 'shader') {
+        const ok = (m.deck === 'A' ? outR : blendR).compile(m.code);
+        if (ok) {
+          decks[m.deck].code = m.code;
+          flashStatus(`DECK ${m.deck} ← ${m.name || 'updated'}`);
+        } else {
+          flashStatus(`DECK ${m.deck} compile error`, true);
+        }
+      } else if (m.type === 'xfade') {
+        xfade = m.value;
+      } else if (m.type === 'mic-toggle') {
+        if (m.on) audio.start(); else audio.stop();
+      } else if (m.type === 'tap') {
+        audio.tap(performance.now());
+      } else if (m.type === 'bpm-set') {
+        audio.bpm = m.value;
+      } else if (m.type === 'hello') {
+        // Main asked us to identify
+        BC.postMessage({ type: 'output-alive' });
+        flashStatus('connected');
+      }
+    };
+    // Announce ourselves
+    BC.postMessage({ type: 'output-alive' });
+  } else {
+    flashStatus('BroadcastChannel not supported', true);
+  }
+
+  // Press F for fullscreen, ESC to exit, click anywhere also toggles
+  function toggleFs() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'f' || e.key === 'F') toggleFs();
+    if (e.key === 'm' || e.key === 'M') {
+      if (audio.active) audio.stop(); else audio.start();
+    }
+  });
+  outCanvas.addEventListener('dblclick', toggleFs);
+
+  // Auto-start mic on first user gesture (browsers require gesture)
+  let micPrompted = false;
+  const promptMic = () => {
+    if (micPrompted) return;
+    micPrompted = true;
+    audio.start().then(ok => flashStatus(ok ? 'mic on' : 'mic denied', !ok));
+  };
+  window.addEventListener('click', promptMic, { once: true });
+  window.addEventListener('keydown', promptMic, { once: true });
+
+  // Render loop
+  const t0 = performance.now();
+  function frame(now) {
+    audio.update(now);
+    const s = {
+      time: (now - t0) / 1000,
+      low: audio.smoothLow,
+      mid: audio.smoothMid,
+      high: audio.smoothHigh,
+      bpm: audio.bpm,
+      beat: audio.beatPhase,
+    };
+    outR.render(s);
+    blendR.render(s);
+    blendCanvas.style.opacity = xfade;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+if (IS_OUTPUT) {
+  runOutputMode();
+} else {
+
+// ============================================================
+// MAIN MODE — full UI
+// ============================================================
+
+// ---------- MAIN APP ----------
+
+// Broadcast helpers + output window management
+let outputWin = null;
+let outputAlive = false;
+let outputAliveTimer = null;
+
+function bcast(msg) {
+  if (BC) BC.postMessage(msg);
+}
+
+function setOutputStatus(alive) {
+  outputAlive = alive;
+  document.getElementById('out-dot').classList.toggle('on', alive);
+}
+
+if (BC) {
+  BC.onmessage = (ev) => {
+    if (ev.data?.type === 'output-alive') {
+      setOutputStatus(true);
+      clearTimeout(outputAliveTimer);
+      // If we don't get another heartbeat-like message in 6s, treat as closed.
+      // Output window also fires 'output-alive' on receiving 'hello', so we ping periodically.
+      outputAliveTimer = setTimeout(() => setOutputStatus(false), 6000);
+    }
+  };
+  // Periodic ping to detect output window closing
+  setInterval(() => {
+    if (outputWin && outputWin.closed) {
+      setOutputStatus(false);
+      outputWin = null;
+    } else if (BC) {
+      bcast({ type: 'hello' });
+    }
+  }, 2000);
+}
+
+const audio = new AudioAnalyzer();
+const outputCanvas = document.getElementById('output-canvas');
+const thumbA = document.getElementById('thumb-A');
+const thumbB = document.getElementById('thumb-B');
+
+const renderers = {
+  output: new ShaderRenderer(outputCanvas),
+  A: new ShaderRenderer(thumbA),
+  B: new ShaderRenderer(thumbB),
+};
+
+const state = {
+  decks: {
+    A: { name: PRESETS[0].name, code: PRESETS[0].code },
+    B: { name: PRESETS[1].name, code: PRESETS[1].code },
+  },
+  xfade: 0,
+  chatTarget: 'A',
+  apiKey: localStorage.getItem('noct_api_key') || '',
+};
+
+// Output uses an additional renderer that swaps shader based on xfade
+let currentOutputDeck = 'A';
+function updateOutputShader(){
+  // Pick the dominant deck for the main output (we render whichever side of fader we're on,
+  // and fade via mixed crossfade by switching shader at midpoint with opacity blend below)
+  const target = state.xfade < 0.5 ? 'A' : 'B';
+  if (target !== currentOutputDeck){
+    renderers.output.compile(state.decks[target].code);
+    currentOutputDeck = target;
+  }
+}
+
+function loadDeck(deck, code, name){
+  const ok = renderers[deck].compile(code);
+  if (ok){
+    state.decks[deck].code = code;
+    if (name) state.decks[deck].name = name;
+    document.getElementById('name-'+deck).textContent = state.decks[deck].name;
+    // If output is showing this deck, recompile output too
+    if (currentOutputDeck === deck){
+      renderers.output.compile(code);
+    }
+    return true;
+  }
+  return false;
+}
+
+// ---------- PRESET BUTTONS ----------
+function buildPresetGrid(deck){
+  const grid = document.getElementById('presets-'+deck);
+  grid.innerHTML = '';
+  PRESETS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = p.name;
+    b.dataset.idx = i;
+    b.onclick = () => {
+      loadDeck(deck, p.code, p.name);
+      [...grid.children].forEach(c=>c.classList.remove('active'));
+      b.classList.add('active');
+    };
+    grid.appendChild(b);
+  });
+  if (deck === 'A') grid.children[0].classList.add('active');
+  if (deck === 'B') grid.children[1].classList.add('active');
+}
+buildPresetGrid('A');
+buildPresetGrid('B');
+
+// Initial compile
+renderers.A.compile(state.decks.A.code);
+renderers.B.compile(state.decks.B.code);
+renderers.output.compile(state.decks.A.code);
+
+// ---------- RESIZE ----------
+function resizeAll(){
+  const out = outputCanvas.parentElement.getBoundingClientRect();
+  renderers.output.resize(out.width, out.height);
+  for (const d of ['A','B']){
+    const el = document.getElementById('thumb-'+d);
+    const r = el.parentElement.getBoundingClientRect();
+    renderers[d].resize(r.width, r.height);
+  }
+}
+window.addEventListener('resize', resizeAll);
+setTimeout(resizeAll, 100);
+
+// ---------- RENDER LOOP ----------
+const startTime = performance.now();
+let lastFrame = performance.now();
+let fpsCounter = 0;
+let fpsLast = performance.now();
+
+function frame(now){
+  audio.update(now);
+  const t = (now - startTime) / 1000;
+  const audioState = {
+    time: t,
+    low: audio.smoothLow,
+    mid: audio.smoothMid,
+    high: audio.smoothHigh,
+    bpm: audio.bpm,
+    beat: audio.beatPhase,
+  };
+
+  updateOutputShader();
+  renderers.output.render(audioState);
+  renderers.A.render(audioState);
+  renderers.B.render(audioState);
+
+  // Crossfader: composite via canvas opacity overlay
+  // Simple approach: when near middle, fade the OFF deck on top of the ON deck
+  // We do it by drawing the "other" deck on a hidden overlay — for simplicity,
+  // we use CSS opacity on a ghost canvas approach: we already pick deck by side,
+  // but for smooth blend we draw both into output by overlaying at midpoint.
+
+  // Update meters
+  document.getElementById('m-low').style.width = (audio.smoothLow*100) + '%';
+  document.getElementById('m-mid').style.width = (audio.smoothMid*100) + '%';
+  document.getElementById('m-high').style.width = (audio.smoothHigh*100) + '%';
+  document.getElementById('bpm-readout').textContent = audio.bpm.toFixed(1);
+
+  // FPS
+  fpsCounter++;
+  if (now - fpsLast > 500){
+    const fps = Math.round(fpsCounter * 1000 / (now - fpsLast));
+    document.getElementById('fps-badge').textContent = fps + ' FPS';
+    fpsCounter = 0;
+    fpsLast = now;
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- CROSSFADER (proper blend via dual canvas) ----------
+// We add a second output canvas overlaid for true crossfade.
+const blendCanvas = document.createElement('canvas');
+blendCanvas.id = 'output-canvas-b';
+blendCanvas.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; pointer-events:none; mix-blend-mode:normal;';
+outputCanvas.parentElement.insertBefore(blendCanvas, outputCanvas.nextSibling);
+const blendRenderer = new ShaderRenderer(blendCanvas);
+blendRenderer.compile(state.decks.B.code);
+let blendCurrentDeck = 'B';
+
+function updateBlendShader(){
+  // Output canvas always shows A; blend canvas always shows B; opacity = xfade
+  if (currentOutputDeck !== 'A'){
+    renderers.output.compile(state.decks.A.code);
+    currentOutputDeck = 'A';
+  }
+  if (blendCurrentDeck !== 'B'){
+    blendRenderer.compile(state.decks.B.code);
+    blendCurrentDeck = 'B';
+  }
+}
+
+// Replace updateOutputShader logic
+const _origFrame = frame;
+// We re-render via the same loop but also render blend canvas
+const _renderOrig = renderers.output.render.bind(renderers.output);
+
+// Override the main loop more cleanly
+cancelAnimationFrame(frame);
+function frame2(now){
+  audio.update(now);
+  const t = (now - startTime) / 1000;
+  const s = {
+    time: t,
+    low: audio.smoothLow,
+    mid: audio.smoothMid,
+    high: audio.smoothHigh,
+    bpm: audio.bpm,
+    beat: audio.beatPhase,
+  };
+
+  updateBlendShader();
+  renderers.output.render(s);
+  blendRenderer.render(s);
+  blendCanvas.style.opacity = state.xfade;
+  renderers.A.render(s);
+  renderers.B.render(s);
+
+  document.getElementById('m-low').style.width = (audio.smoothLow*100) + '%';
+  document.getElementById('m-mid').style.width = (audio.smoothMid*100) + '%';
+  document.getElementById('m-high').style.width = (audio.smoothHigh*100) + '%';
+  document.getElementById('bpm-readout').textContent = audio.bpm.toFixed(1);
+
+  fpsCounter++;
+  if (now - fpsLast > 500){
+    const fps = Math.round(fpsCounter * 1000 / (now - fpsLast));
+    document.getElementById('fps-badge').textContent = fps + ' FPS';
+    fpsCounter = 0;
+    fpsLast = now;
+  }
+
+  requestAnimationFrame(frame2);
+}
+requestAnimationFrame(frame2);
+
+// Make blend canvas resize too
+const _origResize = resizeAll;
+function resizeAll2(){
+  _origResize();
+  const out = outputCanvas.parentElement.getBoundingClientRect();
+  blendRenderer.resize(out.width, out.height);
+}
+window.removeEventListener('resize', resizeAll);
+window.addEventListener('resize', resizeAll2);
+setTimeout(resizeAll2, 200);
+
+// Update loadDeck for new model
+function loadDeck2(deck, code, name){
+  const ok = renderers[deck].compile(code);
+  if (!ok){
+    return { ok: false, error: renderers[deck].lastError };
+  }
+  state.decks[deck].code = code;
+  if (name) state.decks[deck].name = name;
+  document.getElementById('name-'+deck).textContent = state.decks[deck].name;
+  if (deck === 'A'){ renderers.output.compile(code); }
+  if (deck === 'B'){ blendRenderer.compile(code); }
+  // Sync to output window
+  bcast({ type: 'shader', deck, code, name: state.decks[deck].name });
+  return { ok: true };
+}
+
+// Override preset clicks to use loadDeck2
+function rebuildPresetGrid(deck){
+  const grid = document.getElementById('presets-'+deck);
+  grid.innerHTML = '';
+  PRESETS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = p.name;
+    b.dataset.idx = i;
+    b.onclick = () => {
+      const r = loadDeck2(deck, p.code, p.name);
+      if (r.ok){
+        [...grid.children].forEach(c=>c.classList.remove('active'));
+        b.classList.add('active');
+        if (typeof clearActiveScene === 'function') clearActiveScene();
+      }
+    };
+    grid.appendChild(b);
+  });
+  if (deck === 'A') grid.children[0].classList.add('active');
+  if (deck === 'B') grid.children[1].classList.add('active');
+}
+rebuildPresetGrid('A');
+rebuildPresetGrid('B');
+
+// ---------- XFADER ----------
+const xfader = document.getElementById('xfader');
+xfader.addEventListener('input', e => { state.xfade = parseFloat(e.target.value); bcast({ type: 'xfade', value: state.xfade }); });
+
+// ---------- CHAT TARGET ----------
+function setChatTarget(deck){
+  state.chatTarget = deck;
+  const el = document.getElementById('chat-target');
+  el.innerHTML = '→ <b>DECK ' + deck + '</b>';
+  el.classList.toggle('b', deck === 'B');
+}
+
+document.querySelectorAll('[data-action="target"]').forEach(b => {
+  b.addEventListener('click', () => setChatTarget(b.dataset.deck));
+});
+document.querySelectorAll('[data-action="copy"]').forEach(b => {
+  b.addEventListener('click', () => {
+    navigator.clipboard.writeText(state.decks[b.dataset.deck].code);
+    addMsg('sys', 'DECK ' + b.dataset.deck + ' のGLSLをコピーしました');
+  });
+});
+
+// ---------- MIC ----------
+const micBtn = document.getElementById('mic-btn');
+const micDot = document.getElementById('mic-dot');
+async function toggleMic(){
+  if (audio.active){
+    audio.stop();
+    micBtn.textContent = '▶ MIC';
+    micBtn.classList.remove('active');
+    micDot.classList.remove('on');
+  } else {
+    micBtn.textContent = '...';
+    const ok = await audio.start();
+    if (ok){
+      micBtn.textContent = '■ MIC';
+      micBtn.classList.add('active');
+      micDot.classList.add('on');
+    } else {
+      micBtn.textContent = '▶ MIC';
+      micDot.classList.add('warn');
+      addMsg('sys', 'マイクへのアクセスが拒否されました');
+    }
+  }
+}
+micBtn.addEventListener('click', toggleMic);
+
+// ---------- TAP TEMPO ----------
+document.getElementById('tap-btn').addEventListener('click', () => audio.tap(performance.now()));
+
+// ---------- HELP ----------
+document.getElementById('help-btn').addEventListener('click', () => {
+  document.getElementById('help-panel').classList.toggle('show');
+});
+
+// ---------- OPEN OUTPUT WINDOW ----------
+document.getElementById('output-btn').addEventListener('click', () => {
+  if (outputWin && !outputWin.closed) {
+    outputWin.focus();
+    return;
+  }
+  // Open same page with ?mode=output. Browser will reuse same origin → BroadcastChannel works.
+  const url = new URL(location.href);
+  url.searchParams.set('mode', 'output');
+  // Try a sensible window size. Most projectors are 1920x1080 — we open at that, user drags & fullscreens.
+  const w = 1280, h = 720;
+  outputWin = window.open(url.toString(), 'noct-output', `width=${w},height=${h},menubar=no,toolbar=no,location=no,status=no`);
+  if (!outputWin) {
+    addMsg('sys', 'ポップアップがブロックされました。アドレスバーのアイコンから許可してください。');
+    return;
+  }
+  addMsg('sys', '出力ウィンドウを開きました。プロジェクター側のディスプレイにドラッグしてから、Fキーまたはダブルクリックでフルスクリーンに。');
+  // Send current state once it announces itself; meanwhile do a delayed initial sync
+  setTimeout(() => {
+    bcast({ type: 'shader', deck: 'A', code: state.decks.A.code, name: state.decks.A.name });
+    bcast({ type: 'shader', deck: 'B', code: state.decks.B.code, name: state.decks.B.name });
+    bcast({ type: 'xfade', value: state.xfade });
+  }, 800);
+});
+
+// ---------- FULLSCREEN ----------
+document.getElementById('fullscreen-btn').addEventListener('click', () => {
+  const wrap = outputCanvas.parentElement;
+  if (!document.fullscreenElement){
+    wrap.requestFullscreen?.() || wrap.webkitRequestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+});
+
+// ---------- API KEY ----------
+const apiModal = document.getElementById('api-modal');
+const apiKeyInput = document.getElementById('api-key-input');
+const apiDot = document.getElementById('api-dot');
+
+function updateApiDot(){
+  apiDot.classList.toggle('on', !!state.apiKey);
+}
+updateApiDot();
+
+document.getElementById('api-btn').addEventListener('click', () => {
+  apiKeyInput.value = state.apiKey;
+  apiModal.classList.add('open');
+});
+document.getElementById('api-cancel').addEventListener('click', () => apiModal.classList.remove('open'));
+document.getElementById('api-save').addEventListener('click', () => {
+  state.apiKey = apiKeyInput.value.trim();
+  localStorage.setItem('noct_api_key', state.apiKey);
+  apiModal.classList.remove('open');
+  updateApiDot();
+  addMsg('sys', 'APIキーを保存しました');
+});
+
+// ---------- CHAT ----------
+const chatLog = document.getElementById('chat-log');
+const chatInput = document.getElementById('chat-input');
+const chatSend = document.getElementById('chat-send');
+const chatMode = document.getElementById('chat-mode');
+
+function addMsg(role, content, code){
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const roleLabel = role === 'user' ? 'YOU' : role === 'ai' ? 'NOCT' : 'SYSTEM';
+  div.innerHTML = `<div class="role">${roleLabel}</div>${content}`;
+  if (code){
+    const pre = document.createElement('pre');
+    pre.textContent = code.length > 400 ? code.slice(0, 400) + '\n...' : code;
+    div.appendChild(pre);
+  }
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+async function sendChat(){
+  const msg = chatInput.value.trim();
+  if (!msg) return;
+  if (!state.apiKey){
+    addMsg('sys', 'APIキーを設定してください（右下の ⚙ API KEY）');
+    return;
+  }
+  addMsg('user', msg);
+  chatInput.value = '';
+  chatSend.disabled = true;
+  chatSend.textContent = '...';
+  try {
+    const target = state.chatTarget;
+    const other = target === 'A' ? 'B' : 'A';
+    const result = await callAI(state.apiKey, msg, chatMode.value, state.decks[target].code, state.decks[other].code);
+    if (result && result.sceneMode) {
+      // Apply both A and B
+      const ra = loadDeck2('A', result.codeA, 'AI');
+      const rb = loadDeck2('B', result.codeB, 'AI');
+      if (ra.ok && rb.ok) {
+        addMsg('ai', `シーン全体を更新しました (DECK A + B)`, result.codeA + '\n\n--- B ---\n' + result.codeB);
+        clearActiveScene();
+      } else {
+        const errs = [];
+        if (!ra.ok) errs.push(`A: ${ra.error}`);
+        if (!rb.ok) errs.push(`B: ${rb.error}`);
+        addMsg('sys', `シーン更新でコンパイルエラー:\n${errs.join('\n')}`);
+      }
+    } else {
+      const r = loadDeck2(target, result, 'AI');
+      if (r.ok){
+        addMsg('ai', `DECK ${target} を更新しました`, result);
+        clearActiveScene();
+      } else {
+        addMsg('sys', `コンパイルエラー: ${r.error}\nプリセットにフォールバックします`);
+      }
+    }
+  } catch(e){
+    addMsg('sys', 'エラー: ' + e.message);
+  } finally {
+    chatSend.disabled = false;
+    chatSend.textContent = 'SEND';
+  }
+}
+chatSend.addEventListener('click', sendChat);
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); sendChat(); }
+});
+
+// ---------- QUICK PROMPTS ----------
+const QUICK = [
+  'もっと暗く',
+  'ネオンっぽく',
+  '低音で揺らして',
+  'モノクロに',
+  'ビートで点滅',
+  '幾何学的に',
+  'もっと激しく',
+  'グリッチ追加',
+];
+const qpEl = document.getElementById('quick-prompts');
+QUICK.forEach(q => {
+  const b = document.createElement('button');
+  b.className = 'qp';
+  b.textContent = q;
+  b.onclick = () => { chatInput.value = q; chatInput.focus(); };
+  qpEl.appendChild(b);
+});
+
+// ---------- SCENES ----------
+// A scene = snapshot of {deckA shader, deckB shader, xfade position}
+// Stored in localStorage. Click to load instantly.
+
+const SCENES_KEY = 'noct_scenes_v1';
+let scenes = JSON.parse(localStorage.getItem(SCENES_KEY) || '[]');
+let activeSceneId = null;
+
+function saveScenesToStorage() {
+  localStorage.setItem(SCENES_KEY, JSON.stringify(scenes));
+}
+
+function renderSceneList() {
+  const list = document.getElementById('scene-list');
+  list.innerHTML = '';
+  if (scenes.length === 0) {
+    const e = document.createElement('span');
+    e.className = 'scenes-empty';
+    e.textContent = 'シーンを保存すると、ここからワンクリックで呼び出せます';
+    list.appendChild(e);
+    return;
+  }
+  scenes.forEach(scene => {
+    const chip = document.createElement('button');
+    chip.className = 'scene-chip' + (scene.id === activeSceneId ? ' active' : '');
+    chip.title = `dblclick to rename`;
+    const label = document.createElement('span');
+    label.textContent = scene.name;
+    label.style.pointerEvents = 'none';
+    const x = document.createElement('span');
+    x.className = 'scene-x';
+    x.textContent = '×';
+    x.title = 'delete';
+    x.onclick = (ev) => {
+      ev.stopPropagation();
+      if (confirm(`シーン "${scene.name}" を削除しますか？`)) {
+        scenes = scenes.filter(s => s.id !== scene.id);
+        if (activeSceneId === scene.id) activeSceneId = null;
+        saveScenesToStorage();
+        renderSceneList();
+      }
+    };
+    chip.appendChild(label);
+    chip.appendChild(x);
+    chip.onclick = () => loadScene(scene.id);
+    chip.ondblclick = (ev) => {
+      ev.stopPropagation();
+      const newName = prompt('シーン名を変更:', scene.name);
+      if (newName && newName.trim()) {
+        scene.name = newName.trim();
+        saveScenesToStorage();
+        renderSceneList();
+      }
+    };
+    list.appendChild(chip);
+  });
+}
+
+function saveScene() {
+  // Default name: scene-N or based on AI deck names
+  const defaultName = `scene-${scenes.length + 1}`;
+  const name = prompt('シーン名:', defaultName);
+  if (!name || !name.trim()) return;
+  const scene = {
+    id: Date.now().toString(36),
+    name: name.trim(),
+    decks: {
+      A: { code: state.decks.A.code, name: state.decks.A.name },
+      B: { code: state.decks.B.code, name: state.decks.B.name },
+    },
+    xfade: state.xfade,
+  };
+  scenes.push(scene);
+  if (scenes.length > 50) scenes = scenes.slice(-50); // cap
+  activeSceneId = scene.id;
+  saveScenesToStorage();
+  renderSceneList();
+  addMsg('sys', `シーン "${scene.name}" を保存しました`);
+}
+
+function loadScene(id) {
+  const scene = scenes.find(s => s.id === id);
+  if (!scene) return;
+  // Compile both decks, abort if either fails
+  const ra = renderers.A.compile(scene.decks.A.code);
+  const rb = renderers.B.compile(scene.decks.B.code);
+  if (!ra || !rb) {
+    addMsg('sys', `シーン "${scene.name}" の読み込み失敗 (compile error)`);
+    return;
+  }
+  // Apply
+  state.decks.A.code = scene.decks.A.code;
+  state.decks.A.name = scene.decks.A.name;
+  state.decks.B.code = scene.decks.B.code;
+  state.decks.B.name = scene.decks.B.name;
+  document.getElementById('name-A').textContent = scene.decks.A.name;
+  document.getElementById('name-B').textContent = scene.decks.B.name;
+  // Re-compile output and blend renderers
+  renderers.output.compile(scene.decks.A.code);
+  blendRenderer.compile(scene.decks.B.code);
+  // Restore xfader
+  state.xfade = scene.xfade;
+  xfader.value = scene.xfade;
+  // Sync to projector window
+  bcast({ type: 'shader', deck: 'A', code: scene.decks.A.code, name: scene.decks.A.name });
+  bcast({ type: 'shader', deck: 'B', code: scene.decks.B.code, name: scene.decks.B.name });
+  bcast({ type: 'xfade', value: scene.xfade });
+  // Update active marker
+  activeSceneId = id;
+  renderSceneList();
+  addMsg('sys', `シーン "${scene.name}" を読み込みました`);
+}
+
+document.getElementById('scene-add').addEventListener('click', saveScene);
+renderSceneList();
+
+// Clear active marker when user manually changes anything
+function clearActiveScene() {
+  if (activeSceneId !== null) {
+    activeSceneId = null;
+    renderSceneList();
+  }
+}
+
+
+// ---------- KEYBOARD ----------
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space'){ e.preventDefault(); audio.tap(performance.now()); return; }
+  if (e.key === 'ArrowLeft'){ state.xfade = Math.max(0, state.xfade - 0.05); xfader.value = state.xfade; bcast({type:'xfade', value: state.xfade}); return; }
+  if (e.key === 'ArrowRight'){ state.xfade = Math.min(1, state.xfade + 0.05); xfader.value = state.xfade; bcast({type:'xfade', value: state.xfade}); return; }
+  if (e.key === 'h' || e.key === 'H'){ document.getElementById('help-panel').classList.toggle('show'); return; }
+  if (e.key === 'f' || e.key === 'F'){ document.getElementById('fullscreen-btn').click(); return; }
+  if (e.key === 'm' || e.key === 'M'){ toggleMic(); return; }
+  // 1-8 deck A
+  const num = parseInt(e.key);
+  if (!isNaN(num) && num >= 1 && num <= 8){
+    document.getElementById('presets-A').children[num-1].click();
+    return;
+  }
+  // q,w,e,r,t,y,u,i for deck B
+  const bKeys = ['q','w','e','r','t','y','u','i'];
+  const idx = bKeys.indexOf(e.key.toLowerCase());
+  if (idx >= 0){
+    document.getElementById('presets-B').children[idx].click();
+  }
+});
+
+// Initial sys msg
+addMsg('sys', 'ようこそ。マイクをONにして、プリセットを試してから、AIにシェーダーを書いてもらいましょう。SPACEでタップテンポ、←→でクロスフェード。プロジェクター出力は右上の「OPEN OUTPUT」から。');
+
+} // end main mode block
+</script>
+
+</body>
+</html>

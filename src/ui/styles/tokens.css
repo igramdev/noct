@@ -1,0 +1,42 @@
+/**
+ * NOCT design tokens — single source of truth for colors, spacing, type.
+ * Components import this via the global `index.css` and reference vars.
+ *
+ * If you find yourself adding a magic number to a component, consider
+ * adding a token here instead.
+ */
+
+:root {
+  /* Surfaces */
+  --bg: #0a0a0b;
+  --panel: #111114;
+  --panel-2: #16161a;
+  --line: #24242a;
+
+  /* Text */
+  --ink: #e8e6e0;
+  --dim: #6b6a64;
+
+  /* Accents — used for state (active, channel color, alert) */
+  --accent: #ff4d2e;
+  --accent-2: #c8ff00;
+  --warn: #ffb020;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+
+  /* Type */
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+  --font-display: 'Bodoni Moda', 'Didot', serif;
+
+  /* Layout */
+  --topbar-h: 36px;
+  --bottom-h: 90px;
+  --scenes-h: 56px;
+  --left-w: 320px;
+  --right-w: 360px;
+}

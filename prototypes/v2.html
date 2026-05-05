@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NOCT v2 — Modular VJ</title>
+<!-- ?mode=output for the projector window -->
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --panel: #111114;
+    --panel-2: #16161a;
+    --line: #24242a;
+    --ink: #e8e6e0;
+    --dim: #6b6a64;
+    --accent: #ff4d2e;
+    --accent-2: #c8ff00;
+    --accent-3: #4dafff;
+    --warn: #ffb020;
+    --ch1: #ff4d2e;
+    --ch2: #c8ff00;
+    --ch3: #4dafff;
+    --ch4: #ff4dc8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; font-size: 12px; -webkit-font-smoothing: antialiased; }
+
+  #app { display: grid; grid-template-columns: 360px 1fr 360px; grid-template-rows: 36px 1fr 78px; height: 100vh; gap: 1px; background: var(--line); }
+
+  /* TOP BAR */
+  .topbar { grid-column: 1 / -1; background: var(--panel); display: flex; align-items: center; padding: 0 14px; gap: 16px; border-bottom: 1px solid var(--line); }
+  .logo { font-family: 'Bodoni Moda', 'Didot', serif; font-style: italic; font-weight: 700; font-size: 18px; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .logo .ver { color: var(--dim); font-style: normal; font-family: 'JetBrains Mono'; font-size: 10px; letter-spacing: 2px; margin-left: 8px; }
+  .status { display: flex; gap: 14px; margin-left: auto; align-items: center; color: var(--dim); font-size: 11px; }
+  .status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); display: inline-block; margin-right: 5px; vertical-align: middle; }
+  .status .dot.on { background: var(--accent-2); box-shadow: 0 0 6px var(--accent-2); }
+  .status .dot.warn { background: var(--warn); }
+  .bpm-readout { font-family: 'Bodoni Moda', serif; font-size: 16px; font-style: italic; color: var(--accent-2); min-width: 60px; text-align: right; }
+
+  /* LEFT — CHANNEL STACK */
+  .left { background: var(--panel); display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
+  .left::-webkit-scrollbar { width: 4px; } .left::-webkit-scrollbar-thumb { background: var(--line); }
+  .ch { border-bottom: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; position: relative; }
+  .ch.target { background: rgba(255,255,255,0.02); }
+  .ch.target::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--c); }
+  .ch.muted { opacity: 0.4; }
+  .ch-head { display: flex; align-items: center; gap: 8px; }
+  .ch-num { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 18px; font-weight: 700; color: var(--c); min-width: 26px; }
+  .ch-name { font-size: 11px; color: var(--ink); flex: 1; cursor: pointer; padding: 3px 6px; border: 1px solid transparent; }
+  .ch-name:hover { border-color: var(--line); }
+  .ch-thumb { aspect-ratio: 16/9; background: #000; border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .ch-thumb canvas { width: 100%; height: 100%; display: block; }
+  .ch-thumb .ch-ovr { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: flex-end; justify-content: flex-end; padding: 4px; }
+  .ch-thumb .opacity-bar { width: 3px; height: 100%; background: rgba(0,0,0,0.4); position: absolute; right: 0; top: 0; }
+  .ch-thumb .opacity-bar-fill { position: absolute; bottom: 0; left: 0; width: 100%; background: var(--c); transition: height 0.05s linear; }
+  .ch-row { display: flex; gap: 4px; align-items: center; }
+  .ch-row label { font-size: 9px; color: var(--dim); letter-spacing: 1.5px; min-width: 36px; text-transform: uppercase; }
+  .vol-slider { flex: 1; -webkit-appearance: none; appearance: none; height: 3px; background: var(--panel-2); outline: none; cursor: pointer; }
+  .vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 16px; background: var(--c); cursor: grab; }
+  .vol-slider::-moz-range-thumb { width: 10px; height: 16px; background: var(--c); cursor: grab; border: none; border-radius: 0; }
+  .vol-num { font-size: 10px; color: var(--ink); min-width: 30px; text-align: right; }
+  select.tiny, .tiny-select { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 3px 4px; font-family: inherit; font-size: 10px; flex: 1; outline: none; }
+  select.tiny:focus { border-color: var(--c); }
+  .ch-btns { display: flex; gap: 3px; }
+  .ch-btn { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--dim); padding: 4px 0; font-family: inherit; font-size: 9px; cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase; }
+  .ch-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .ch-btn.active { background: var(--c); border-color: var(--c); color: #000; }
+  .ch-btn.solo.active { background: var(--accent-2); border-color: var(--accent-2); color: #000; }
+  .ch-btn.mute.active { background: var(--warn); border-color: var(--warn); color: #000; }
+
+  /* CENTER — OUTPUT */
+  .center { background: #000; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .output-wrap { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+  #output-canvas { width: 100%; height: 100%; display: block; }
+  .output-overlay { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; pointer-events: none; }
+  .badge { background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15); padding: 4px 8px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; backdrop-filter: blur(8px); color: var(--ink); }
+  .badge.live { color: var(--accent); border-color: var(--accent); }
+  .fullscreen-btn { position: absolute; top: 12px; right: 12px; }
+  .help { position: absolute; bottom: 90px; right: 20px; background: rgba(0,0,0,0.85); border: 1px solid var(--line); padding: 12px 16px; font-size: 10px; color: var(--dim); line-height: 1.7; display: none; backdrop-filter: blur(8px); z-index: 50; }
+  .help.show { display: block; }
+  .help b { color: var(--accent-2); }
+
+  /* PRESET LIBRARY (collapsed below output) */
+  .preset-bar { background: var(--panel); border-top: 1px solid var(--line); padding: 8px 12px; display: flex; gap: 4px; align-items: center; overflow-x: auto; }
+  .preset-bar::-webkit-scrollbar { height: 4px; } .preset-bar::-webkit-scrollbar-thumb { background: var(--line); }
+  .preset-bar .label { font-size: 9px; color: var(--dim); letter-spacing: 2px; margin-right: 4px; flex-shrink: 0; }
+  .preset-chip { background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 5px 8px; font-family: inherit; font-size: 10px; cursor: pointer; flex-shrink: 0; letter-spacing: 1px; text-transform: uppercase; }
+  .preset-chip:hover { border-color: var(--ink); }
+
+  /* RIGHT — CHAT */
+  .right { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .chat-head { padding: 12px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  .chat-head h3 { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 16px; font-weight: 400; }
+  .chat-head .target { font-size: 10px; letter-spacing: 1.5px; color: var(--dim); }
+  .chat-head .target b { color: var(--ch1); }
+  .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .chat-log::-webkit-scrollbar { width: 4px; } .chat-log::-webkit-scrollbar-thumb { background: var(--line); }
+  .msg { font-size: 12px; line-height: 1.5; padding: 8px 10px; border-left: 2px solid; word-wrap: break-word; }
+  .msg.user { border-color: var(--accent); background: rgba(255,77,46,0.05); }
+  .msg.ai { border-color: var(--accent-2); background: rgba(200,255,0,0.04); }
+  .msg.sys { border-color: var(--dim); color: var(--dim); font-style: italic; }
+  .msg .role { font-size: 9px; letter-spacing: 2px; color: var(--dim); margin-bottom: 4px; text-transform: uppercase; }
+  .msg pre { margin-top: 6px; font-size: 10px; color: var(--dim); white-space: pre-wrap; max-height: 100px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.3); }
+  .quick-prompts { padding: 8px 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px; }
+  .qp { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 5px 8px; font-family: inherit; font-size: 10px; cursor: pointer; }
+  .qp:hover { border-color: var(--accent); color: var(--accent); }
+  .chat-input-wrap { padding: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .chat-input { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 8px 10px; font-family: inherit; font-size: 12px; resize: none; min-height: 50px; outline: none; }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-controls { display: flex; gap: 6px; align-items: center; }
+  .chat-controls select { background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 6px; font-family: inherit; font-size: 10px; flex: 1; }
+  .chat-send { background: var(--accent); color: #000; border: none; padding: 8px 14px; font-family: inherit; font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-transform: uppercase; font-weight: 700; }
+  .chat-send:disabled { background: var(--dim); cursor: not-allowed; }
+
+  /* BOTTOM */
+  .bottom { grid-column: 1 / -1; background: var(--panel); display: flex; align-items: center; padding: 0 20px; gap: 24px; border-top: 1px solid var(--line); }
+  .audio-meters { display: flex; gap: 12px; align-items: center; }
+  .meter { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .meter-label { font-size: 9px; color: var(--dim); letter-spacing: 1.5px; }
+  .meter-bar { width: 50px; height: 6px; background: var(--panel-2); position: relative; overflow: hidden; }
+  .meter-fill { position: absolute; left: 0; top: 0; height: 100%; background: var(--accent); transition: width 0.05s linear; width: 0%; }
+  .meter.mid .meter-fill { background: var(--warn); }
+  .meter.high .meter-fill { background: var(--accent-2); }
+  .meter.beat .meter-fill { background: var(--accent-3); }
+  .right-controls { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .btn { background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 6px 10px; font-family: inherit; font-size: 10px; cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.active { background: var(--accent); border-color: var(--accent); color: #000; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #000; }
+
+  /* MODAL */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal.open { display: flex; }
+  .modal-content { background: var(--panel); border: 1px solid var(--line); padding: 24px; max-width: 500px; width: 90%; }
+  .modal h2 { font-family: 'Bodoni Moda', serif; font-style: italic; font-size: 22px; margin-bottom: 8px; font-weight: 400; }
+  .modal p { color: var(--dim); margin-bottom: 16px; line-height: 1.6; }
+  .modal input { width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); padding: 10px; font-family: inherit; font-size: 12px; margin-bottom: 12px; outline: none; }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,700;1,400;1,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="app">
+  <div class="topbar">
+    <div class="logo">N<span>O</span>CT <span class="ver">— MODULAR · VJ · v2.0</span></div>
+    <div class="status">
+      <span><span class="dot" id="mic-dot"></span>MIC</span>
+      <span><span class="dot" id="api-dot"></span>API</span>
+      <span><span class="dot" id="out-dot"></span>OUTPUT</span>
+      <span>BPM</span>
+      <span class="bpm-readout" id="bpm-readout">—</span>
+      <button class="btn primary" id="output-btn">⧉ OPEN OUTPUT</button>
+    </div>
+  </div>
+
+  <!-- LEFT: 4 channels -->
+  <div class="left" id="ch-stack"></div>
+
+  <!-- CENTER -->
+  <div class="center">
+    <div class="output-wrap">
+      <canvas id="output-canvas"></canvas>
+      <div class="output-overlay">
+        <span class="badge live">● LIVE</span>
+        <span class="badge" id="fps-badge">— FPS</span>
+      </div>
+      <button class="btn fullscreen-btn" id="fullscreen-btn">⛶ FULL</button>
+      <div class="help" id="help-panel">
+        <div><b>SPACE</b> tap tempo</div>
+        <div><b>1–4</b> select channel</div>
+        <div><b>Q W E R</b> mute ch1–4</div>
+        <div><b>A S D F</b> solo ch1–4</div>
+        <div><b>F</b> fullscreen output</div>
+        <div><b>H</b> toggle help</div>
+        <div><b>M</b> toggle mic</div>
+      </div>
+    </div>
+    <div class="preset-bar">
+      <span class="label">PRESETS →</span>
+      <span id="preset-list"></span>
+    </div>
+  </div>
+
+  <!-- RIGHT: chat -->
+  <div class="right">
+    <div class="chat-head">
+      <h3>AI Director</h3>
+      <span class="target" id="chat-target">→ <b>CH 1</b></span>
+    </div>
+    <div class="chat-log" id="chat-log"></div>
+    <div class="quick-prompts" id="quick-prompts"></div>
+    <div class="chat-input-wrap">
+      <textarea class="chat-input" id="chat-input" placeholder="例: もっと暗くして、低音で揺らして" rows="2"></textarea>
+      <div class="chat-controls">
+        <select id="chat-mode">
+          <option value="edit">Edit current channel</option>
+          <option value="generate">Generate new shader</option>
+        </select>
+        <button class="chat-send" id="chat-send">SEND</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM -->
+  <div class="bottom">
+    <div class="audio-meters">
+      <div class="meter low"><div class="meter-bar"><div class="meter-fill" id="m-low"></div></div><div class="meter-label">LOW</div></div>
+      <div class="meter mid"><div class="meter-bar"><div class="meter-fill" id="m-mid"></div></div><div class="meter-label">MID</div></div>
+      <div class="meter high"><div class="meter-bar"><div class="meter-fill" id="m-high"></div></div><div class="meter-label">HIGH</div></div>
+      <div class="meter beat"><div class="meter-bar"><div class="meter-fill" id="m-beat"></div></div><div class="meter-label">BEAT</div></div>
+      <button class="btn" id="mic-btn">▶ MIC</button>
+    </div>
+    <div class="right-controls">
+      <button class="btn" id="tap-btn">TAP TEMPO</button>
+      <button class="btn" id="snapshot-btn">⎙ SNAPSHOT</button>
+      <button class="btn" id="help-btn">? HELP</button>
+      <button class="btn" id="api-btn">⚙ API</button>
+    </div>
+  </div>
+</div>
+
+<!-- API KEY MODAL -->
+<div class="modal" id="api-modal">
+  <div class="modal-content">
+    <h2>Anthropic API Key</h2>
+    <p>AIチャットでGLSLを生成するにはAPIキーが必要です。<br>
+    キーはブラウザのローカルストレージにのみ保存されます。<br>
+    <span style="color:var(--warn)">※ブラウザから直接APIを呼ぶ簡易実装。本番運用ではプロキシ推奨。</span></p>
+    <input type="password" id="api-key-input" placeholder="sk-ant-...">
+    <div class="modal-actions">
+      <button class="btn" id="api-cancel">CANCEL</button>
+      <button class="btn primary" id="api-save">SAVE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   NOCT v2 — Modular VJ
+   4-channel layered shader compositor with audio-reactive VCAs
+   ============================================================ */
+
+const URL_MODE = new URLSearchParams(location.search).get('mode');
+const IS_OUTPUT = URL_MODE === 'output';
+
+if (IS_OUTPUT) {
+  document.body.innerHTML = `
+    <style>
+      html,body{margin:0;padding:0;background:#000;overflow:hidden;cursor:none;height:100%;width:100%;}
+      #out{position:fixed;inset:0;width:100vw;height:100vh;display:block;}
+      #status{position:fixed;top:8px;left:8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:rgba(255,255,255,0.4);background:rgba(0,0,0,0.5);padding:4px 8px;letter-spacing:1.5px;z-index:10;transition:opacity 0.3s;}
+      #status.hide{opacity:0;}
+      .err{color:#ff4d2e;}
+    </style>
+    <canvas id="out"></canvas>
+    <div id="status">NOCT OUTPUT — waiting for main…</div>
+  `;
+}
+
+// ========== PRESET SHADERS ==========
+const PRESETS = [
+  { name: 'tunnel', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  float a = atan(uv.y, uv.x);
+  float r = length(uv);
+  float t = u_time*0.6 + u_low*2.0;
+  float v = sin(1.0/r * 6.0 + t) * cos(a*8.0 + t);
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.0,4.0) + v + u_mid*3.0);
+  col *= smoothstep(0.0, 0.3, r);
+  gl_FragColor = vec4(col, 1.0);
+}` },
+  { name: 'grid', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy;
+  uv.x *= u_resolution.x/u_resolution.y;
+  vec2 g = fract(uv*8.0 + vec2(u_time*0.2, 0.0)) - 0.5;
+  float d = max(abs(g.x), abs(g.y));
+  float line = smoothstep(0.5, 0.45, d);
+  float pulse = step(0.5, fract(u_beat));
+  vec3 col = mix(vec3(0.05), vec3(1.0,0.3,0.1)*pulse + vec3(0.1,0.6,1.0)*(1.0-pulse), line);
+  gl_FragColor = vec4(col,1.0);
+}` },
+  { name: 'plasma', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy * 4.0;
+  float t = u_time*0.5 + u_low;
+  float v = sin(uv.x + t) + sin(uv.y*1.3 + t*1.1) + sin((uv.x+uv.y)*0.7 + t*0.9);
+  v += sin(length(uv-2.0)*3.0 - t*2.0) * (0.5 + u_mid);
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.1,4.2) + v*1.5);
+  gl_FragColor = vec4(col, 1.0);
+}` },
+  { name: 'rings', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  float r = length(uv);
+  float ring = abs(fract(r*12.0 - u_time*0.5 - u_low*2.0) - 0.5);
+  float v = smoothstep(0.1, 0.0, ring);
+  vec3 col = vec3(v) * (0.6 + 0.4*sin(u_time + r*5.0));
+  col.r += u_low*0.6; col.b += u_high*0.5;
+  gl_FragColor = vec4(col,1.0);
+}` },
+  { name: 'noise', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy;
+  vec2 g = floor(uv * (20.0 + u_high*40.0) + u_time*8.0);
+  float h = hash(g + floor(u_time*4.0));
+  vec3 col = vec3(h) * (0.3 + u_low*0.7);
+  if (h > 0.95) col = vec3(1.0,0.2,0.0);
+  gl_FragColor = vec4(col,1.0);
+}` },
+  { name: 'liquid', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  for(float i=1.0; i<5.0; i++){
+    uv.x += 0.3/i * sin(i*2.5*uv.y + u_time + u_low*3.0);
+    uv.y += 0.3/i * cos(i*2.0*uv.x + u_time*0.8);
+  }
+  vec3 col = 0.5 + 0.5*sin(u_time + uv.xyx + vec3(0.0,2.0,4.0));
+  col *= 0.7 + u_mid*0.6;
+  gl_FragColor = vec4(col,1.0);
+}` },
+  { name: 'bars', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+float hash(float x){ return fract(sin(x*12.9898)*43758.5453); }
+void main(){
+  vec2 uv = gl_FragCoord.xy/u_resolution.xy;
+  float b = floor(uv.x*32.0);
+  float h = hash(b + floor(u_time*2.0)) * (0.3 + u_low*0.7 + u_mid*0.5);
+  float bar = step(uv.y, h);
+  vec3 col = mix(vec3(0.02), vec3(1.0,0.95,0.85), bar);
+  gl_FragColor = vec4(col,1.0);
+}` },
+  { name: 'spiral', code: `precision highp float;
+uniform float u_time, u_low, u_mid, u_high, u_bpm, u_beat;
+uniform vec2 u_resolution;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution)/u_resolution.y;
+  float a = atan(uv.y, uv.x);
+  float r = length(uv);
+  float v = sin(a*6.0 + log(r)*8.0 + u_time*2.0 + u_low*4.0);
+  vec3 col = 0.5 + 0.5*cos(vec3(0.0,2.0,4.0) + v + u_high*2.0);
+  col *= smoothstep(0.0, 0.1, r);
+  gl_FragColor = vec4(col, 1.0);
+}` },
+  { name: 'black', code: `precision highp float;
+void main(){ gl_FragColor = vec4(0.0,0.0,0.0,1.0); }` },
+];
+
+// ========== WEBGL UTILITIES ==========
+const VERT = `attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv = a_pos*0.5+0.5; gl_Position = vec4(a_pos,0.0,1.0); }`;
+
+class GLContext {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: false, premultipliedAlpha: false });
+    if (!this.gl) throw new Error('WebGL unavailable');
+    const gl = this.gl;
+    this.quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    this.programs = new Map(); // cache by source
+    this.compositeProgram = this._buildComposite();
+    this.fbos = []; // ping-pong
+  }
+
+  resize(w, h) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.floor(w * dpr), ch = Math.floor(h * dpr);
+    if (this.canvas.width === cw && this.canvas.height === ch) return;
+    this.canvas.width = cw;
+    this.canvas.height = ch;
+    this._buildFBOs(cw, ch);
+  }
+
+  _buildFBOs(w, h) {
+    const gl = this.gl;
+    // Clean up old
+    for (const f of this.fbos) {
+      gl.deleteFramebuffer(f.fbo);
+      gl.deleteTexture(f.tex);
+    }
+    this.fbos = [];
+    for (let i = 0; i < 2; i++) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      this.fbos.push({ fbo, tex, w, h });
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  _shader(type, src) {
+    const gl = this.gl;
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const err = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      return { ok: false, error: err };
+    }
+    return { ok: true, shader: sh };
+  }
+
+  buildProgram(fragSrc) {
+    if (this.programs.has(fragSrc)) return { ok: true, program: this.programs.get(fragSrc) };
+    const gl = this.gl;
+    const v = this._shader(gl.VERTEX_SHADER, VERT);
+    if (!v.ok) return { ok: false, error: 'VERT: ' + v.error };
+    const f = this._shader(gl.FRAGMENT_SHADER, fragSrc);
+    if (!f.ok) { gl.deleteShader(v.shader); return { ok: false, error: f.error }; }
+    const p = gl.createProgram();
+    gl.attachShader(p, v.shader);
+    gl.attachShader(p, f.shader);
+    gl.linkProgram(p);
+    gl.deleteShader(v.shader); gl.deleteShader(f.shader);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const err = gl.getProgramInfoLog(p);
+      gl.deleteProgram(p);
+      return { ok: false, error: 'LINK: ' + err };
+    }
+    // Cache: keep cache size reasonable
+    if (this.programs.size > 32) {
+      const firstKey = this.programs.keys().next().value;
+      gl.deleteProgram(this.programs.get(firstKey));
+      this.programs.delete(firstKey);
+    }
+    this.programs.set(fragSrc, p);
+    return { ok: true, program: p };
+  }
+
+  _buildComposite() {
+    const gl = this.gl;
+    // Composite shader: takes prev FBO + new layer color, blends per mode
+    const FRAG = `precision highp float;
+varying vec2 v_uv;
+uniform sampler2D u_prev;
+uniform sampler2D u_layer;
+uniform float u_opacity;
+uniform int u_mode; // 0 normal, 1 add, 2 multiply, 3 screen, 4 difference
+void main(){
+  vec3 a = texture2D(u_prev, v_uv).rgb;
+  vec3 b = texture2D(u_layer, v_uv).rgb;
+  vec3 r;
+  if (u_mode == 1) r = a + b * u_opacity;
+  else if (u_mode == 2) r = mix(a, a * b, u_opacity);
+  else if (u_mode == 3) r = a + (1.0 - a) * b * u_opacity;
+  else if (u_mode == 4) r = mix(a, abs(a - b), u_opacity);
+  else r = mix(a, b, u_opacity); // normal
+  gl_FragColor = vec4(r, 1.0);
+}`;
+    const v = this._shader(gl.VERTEX_SHADER, VERT);
+    const f = this._shader(gl.FRAGMENT_SHADER, FRAG);
+    const p = gl.createProgram();
+    gl.attachShader(p, v.shader);
+    gl.attachShader(p, f.shader);
+    gl.linkProgram(p);
+    return p;
+  }
+
+  bindQuad(program) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+    const loc = gl.getAttribLocation(program, 'a_pos');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  // Render a layer shader to fbo target
+  renderToFBO(program, fboIdx, audioState) {
+    const gl = this.gl;
+    const fbo = this.fbos[fboIdx];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fbo);
+    gl.viewport(0, 0, fbo.w, fbo.h);
+    gl.useProgram(program);
+    this.bindQuad(program);
+    const u = (n) => gl.getUniformLocation(program, n);
+    if (u('u_time')) gl.uniform1f(u('u_time'), audioState.time);
+    if (u('u_resolution')) gl.uniform2f(u('u_resolution'), fbo.w, fbo.h);
+    if (u('u_low')) gl.uniform1f(u('u_low'), audioState.low);
+    if (u('u_mid')) gl.uniform1f(u('u_mid'), audioState.mid);
+    if (u('u_high')) gl.uniform1f(u('u_high'), audioState.high);
+    if (u('u_bpm')) gl.uniform1f(u('u_bpm'), audioState.bpm);
+    if (u('u_beat')) gl.uniform1f(u('u_beat'), audioState.beat);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
+  // Composite layer fbo onto accumulator fbo (writes to dstIdx, reads from srcAccumIdx + layerIdx)
+  composite(dstIdx, srcAccumIdx, layerIdx, opacity, mode) {
+    const gl = this.gl;
+    const dst = this.fbos[dstIdx];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+    gl.viewport(0, 0, dst.w, dst.h);
+    gl.useProgram(this.compositeProgram);
+    this.bindQuad(this.compositeProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.fbos[srcAccumIdx].tex);
+    gl.uniform1i(gl.getUniformLocation(this.compositeProgram, 'u_prev'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.fbos[layerIdx].tex);
+    gl.uniform1i(gl.getUniformLocation(this.compositeProgram, 'u_layer'), 1);
+    gl.uniform1f(gl.getUniformLocation(this.compositeProgram, 'u_opacity'), opacity);
+    gl.uniform1i(gl.getUniformLocation(this.compositeProgram, 'u_mode'), mode);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
+  // Blit fbo to screen
+  blitToScreen(srcIdx) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.useProgram(this.compositeProgram);
+    this.bindQuad(this.compositeProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    // Use a black texture for prev
+    if (!this._blackTex) {
+      this._blackTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this._blackTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this._blackTex);
+    gl.uniform1i(gl.getUniformLocation(this.compositeProgram, 'u_prev'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.fbos[srcIdx].tex);
+    gl.uniform1i(gl.getUniformLocation(this.compositeProgram, 'u_layer'), 1);
+    gl.uniform1f(gl.getUniformLocation(this.compositeProgram, 'u_opacity'), 1.0);
+    gl.uniform1i(gl.getUniformLocation(this.compositeProgram, 'u_mode'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+}
+
+// Simple per-channel thumbnail renderer (no FBOs needed)
+class ThumbRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: false });
+    if (!this.gl) return;
+    const gl = this.gl;
+    this.buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    this.program = null;
+    this.lastError = null;
+  }
+  compile(fragSrc) {
+    if (!this.gl) return false;
+    const gl = this.gl;
+    const VS = `attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos,0.0,1.0); }`;
+    const vs = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(vs, VS); gl.compileShader(vs);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(fs, fragSrc); gl.compileShader(fs);
+    if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) { this.lastError = gl.getShaderInfoLog(fs); gl.deleteShader(vs); gl.deleteShader(fs); return false; }
+    const p = gl.createProgram();
+    gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+    gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { this.lastError = gl.getProgramInfoLog(p); gl.deleteProgram(p); return false; }
+    if (this.program) gl.deleteProgram(this.program);
+    this.program = p;
+    const loc = gl.getAttribLocation(p, 'a_pos');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    return true;
+  }
+  resize(w, h) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.canvas.width = Math.floor(w * dpr);
+    this.canvas.height = Math.floor(h * dpr);
+    this.gl?.viewport(0, 0, this.canvas.width, this.canvas.height);
+  }
+  render(state) {
+    if (!this.program || !this.gl) return;
+    const gl = this.gl;
+    gl.useProgram(this.program);
+    const u = (n) => gl.getUniformLocation(this.program, n);
+    if (u('u_time')) gl.uniform1f(u('u_time'), state.time);
+    if (u('u_resolution')) gl.uniform2f(u('u_resolution'), this.canvas.width, this.canvas.height);
+    if (u('u_low')) gl.uniform1f(u('u_low'), state.low);
+    if (u('u_mid')) gl.uniform1f(u('u_mid'), state.mid);
+    if (u('u_high')) gl.uniform1f(u('u_high'), state.high);
+    if (u('u_bpm')) gl.uniform1f(u('u_bpm'), state.bpm);
+    if (u('u_beat')) gl.uniform1f(u('u_beat'), state.beat);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+}
+
+// ========== AUDIO ==========
+class AudioAnalyzer {
+  constructor() {
+    this.ctx = null; this.analyser = null; this.data = null;
+    this.low = 0; this.mid = 0; this.high = 0;
+    this.smoothLow = 0; this.smoothMid = 0; this.smoothHigh = 0;
+    this.active = false;
+    this.energyHistory = [];
+    this.lastBeatTime = 0; this.beatTimes = [];
+    this.bpm = 120; this.beatPhase = 0; this.tapTimes = [];
+  }
+  async start() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = this.ctx.createMediaStreamSource(stream);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.analyser.smoothingTimeConstant = 0.4;
+      src.connect(this.analyser);
+      this.data = new Uint8Array(this.analyser.frequencyBinCount);
+      this.active = true;
+      this.stream = stream;
+      return true;
+    } catch (e) { console.error('Mic error', e); return false; }
+  }
+  stop() {
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    if (this.ctx) this.ctx.close();
+    this.active = false;
+    this.low = this.mid = this.high = 0;
+  }
+  update(now) {
+    const beatDur = 60 / this.bpm;
+    this.beatPhase = (now / 1000 % beatDur) / beatDur;
+    if (!this.active || !this.analyser) return;
+    this.analyser.getByteFrequencyData(this.data);
+    const n = this.data.length;
+    let l=0, m=0, h=0;
+    const lEnd = Math.floor(n*0.04);
+    const mEnd = Math.floor(n*0.20);
+    for (let i=0;i<lEnd;i++) l += this.data[i];
+    for (let i=lEnd;i<mEnd;i++) m += this.data[i];
+    for (let i=mEnd;i<n;i++) h += this.data[i];
+    this.low = l / (lEnd*255);
+    this.mid = m / ((mEnd-lEnd)*255);
+    this.high = h / ((n-mEnd)*255);
+    const k = 0.3;
+    this.smoothLow = this.smoothLow*(1-k) + this.low*k;
+    this.smoothMid = this.smoothMid*(1-k) + this.mid*k;
+    this.smoothHigh = this.smoothHigh*(1-k) + this.high*k;
+    // BPM detection
+    this.energyHistory.push(this.low);
+    if (this.energyHistory.length > 43) this.energyHistory.shift();
+    const avg = this.energyHistory.reduce((a,b)=>a+b,0)/this.energyHistory.length;
+    if (this.low > avg*1.4 && this.low > 0.25 && (now - this.lastBeatTime) > 250) {
+      const interval = now - this.lastBeatTime;
+      if (interval > 250 && interval < 1500 && this.lastBeatTime > 0) {
+        this.beatTimes.push(interval);
+        if (this.beatTimes.length > 8) this.beatTimes.shift();
+        if (this.beatTimes.length >= 4) {
+          const sorted = [...this.beatTimes].sort((a,b)=>a-b);
+          const median = sorted[Math.floor(sorted.length/2)];
+          const newBpm = 60000 / median;
+          if (newBpm > 60 && newBpm < 200) this.bpm = this.bpm*0.7 + newBpm*0.3;
+        }
+      }
+      this.lastBeatTime = now;
+    }
+  }
+  tap(now) {
+    this.tapTimes.push(now);
+    if (this.tapTimes.length > 5) this.tapTimes.shift();
+    if (this.tapTimes.length >= 2) {
+      const intervals = [];
+      for (let i=1;i<this.tapTimes.length;i++) intervals.push(this.tapTimes[i]-this.tapTimes[i-1]);
+      const avg = intervals.reduce((a,b)=>a+b,0)/intervals.length;
+      if (avg > 250 && avg < 1500) this.bpm = 60000 / avg;
+    }
+  }
+}
+
+// ========== ANTHROPIC API ==========
+const SYSTEM_PROMPT = `You are NOCT, a VJ shader assistant. You write WebGL fragment shaders (GLSL ES 1.00) for live VJ performance.
+
+CRITICAL OUTPUT RULES:
+1. Respond ONLY with the complete GLSL fragment shader code. No markdown fences, no explanation, no comments outside the code.
+2. The shader MUST start with "precision highp float;" and MUST contain a valid main() that writes to gl_FragColor.
+3. Available uniforms (declare and use as needed):
+   uniform float u_time;       // seconds
+   uniform vec2  u_resolution; // viewport size in pixels
+   uniform float u_low;        // 0..1 bass energy
+   uniform float u_mid;        // 0..1 mids
+   uniform float u_high;       // 0..1 highs
+   uniform float u_beat;       // 0..1 phase within current beat
+   uniform float u_bpm;        // current BPM
+4. The output of this shader will be COMPOSITED with other layers using blend modes (add/multiply/screen/difference). Keep this in mind: dark areas become "transparent" in additive modes; bright areas dominate.
+5. NO textures, NO custom uniforms, NO #version directives.
+6. Keep performant for live use (avoid heavy raymarching loops > 32 iterations).
+7. Make it bold and visually striking — this runs in a club.`;
+
+async function callAI(apiKey, userMsg, mode, currentCode) {
+  let prompt = userMsg;
+  if (mode === 'edit') {
+    prompt = `Edit this shader based on the request: "${userMsg}"\n\nCurrent shader:\n${currentCode}\n\nReturn the modified complete shader.`;
+  } else {
+    prompt = `Create a new VJ shader for: "${userMsg}"\n\nReturn the complete shader.`;
+  }
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-5',
+      max_tokens: 2000,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error(`API ${res.status}: ${t}`);
+  }
+  const data = await res.json();
+  let text = data.content.filter(c=>c.type==='text').map(c=>c.text).join('\n');
+  text = text.replace(/^```(?:glsl|c)?\s*\n?/m, '').replace(/```\s*$/m, '').trim();
+  return text;
+}
+
+// ========== STATE MODEL ==========
+const BLEND_MODES = ['normal', 'add', 'multiply', 'screen', 'difference'];
+const SOURCES = ['manual', 'low', 'mid', 'high', 'beat'];
+
+function defaultChannels() {
+  return [
+    { name: PRESETS[0].name, code: PRESETS[0].code, vol: 0.8, source: 'manual', blend: 'normal', mute: false, solo: false },
+    { name: PRESETS[8].name, code: PRESETS[8].code, vol: 0.0, source: 'manual', blend: 'add', mute: false, solo: false },
+    { name: PRESETS[8].name, code: PRESETS[8].code, vol: 0.0, source: 'manual', blend: 'add', mute: false, solo: false },
+    { name: PRESETS[8].name, code: PRESETS[8].code, vol: 0.0, source: 'manual', blend: 'add', mute: false, solo: false },
+  ];
+}
+
+// ========== BROADCAST CHANNEL ==========
+const BC = ('BroadcastChannel' in window) ? new BroadcastChannel('noct-vj-v2') : null;
+
+// ========== OUTPUT MODE ==========
+function runOutputMode() {
+  const canvas = document.getElementById('out');
+  const statusEl = document.getElementById('status');
+  let glx;
+  try { glx = new GLContext(canvas); } catch (e) { statusEl.textContent = 'WebGL error: ' + e.message; statusEl.classList.add('err'); return; }
+
+  const audio = new AudioAnalyzer();
+  let channels = defaultChannels();
+  let layerPrograms = [null, null, null, null];
+
+  // Override _buildFBOs to use 3 FBOs (needed for ping-pong composition with 4+ layers)
+  glx._buildFBOs = function(w, h) {
+    const gl = this.gl;
+    for (const f of this.fbos) { gl.deleteFramebuffer(f.fbo); gl.deleteTexture(f.tex); }
+    this.fbos = [];
+    for (let i = 0; i < 3; i++) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      this.fbos.push({ fbo, tex, w, h });
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+
+  function compileLayer(idx, code) {
+    const r = glx.buildProgram(code);
+    if (r.ok) layerPrograms[idx] = r.program;
+    return r;
+  }
+  channels.forEach((c, i) => compileLayer(i, c.code));
+
+  function resize() { glx.resize(window.innerWidth, window.innerHeight); }
+  window.addEventListener('resize', resize); resize();
+
+  let statusHideTimer = setTimeout(() => statusEl.classList.add('hide'), 4000);
+  function flashStatus(text, isErr) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('err', !!isErr);
+    statusEl.classList.remove('hide');
+    clearTimeout(statusHideTimer);
+    statusHideTimer = setTimeout(() => statusEl.classList.add('hide'), 2500);
+  }
+
+  if (BC) {
+    BC.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.type === 'state') {
+        // Full state replace
+        const newChans = m.channels;
+        newChans.forEach((c, i) => {
+          if (c.code !== channels[i].code) {
+            const r = compileLayer(i, c.code);
+            if (!r.ok) flashStatus(`CH${i+1} compile error`, true);
+          }
+        });
+        channels = newChans;
+      } else if (m.type === 'shader') {
+        const r = compileLayer(m.idx, m.code);
+        if (r.ok) {
+          channels[m.idx].code = m.code;
+          channels[m.idx].name = m.name || channels[m.idx].name;
+          flashStatus(`CH${m.idx+1} ← ${m.name || 'updated'}`);
+        } else {
+          flashStatus(`CH${m.idx+1} compile error`, true);
+        }
+      } else if (m.type === 'channel-param') {
+        Object.assign(channels[m.idx], m.params);
+      } else if (m.type === 'hello') {
+        BC.postMessage({ type: 'output-alive' });
+      }
+    };
+    BC.postMessage({ type: 'output-alive' });
+    BC.postMessage({ type: 'request-state' });
+  }
+
+  function toggleFs() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'f' || e.key === 'F') toggleFs();
+    if (e.key === 'm' || e.key === 'M') { if (audio.active) audio.stop(); else audio.start(); }
+  });
+  canvas.addEventListener('dblclick', toggleFs);
+
+  let micPrompted = false;
+  const promptMic = () => {
+    if (micPrompted) return; micPrompted = true;
+    audio.start().then(ok => flashStatus(ok ? 'mic on' : 'mic denied', !ok));
+  };
+  window.addEventListener('click', promptMic, { once: true });
+  window.addEventListener('keydown', promptMic, { once: true });
+
+  function effectiveOpacity(ch, audioState) {
+    if (ch.mute) return 0;
+    let mod = 1;
+    if (ch.source === 'low') mod = audioState.low;
+    else if (ch.source === 'mid') mod = audioState.mid;
+    else if (ch.source === 'high') mod = audioState.high;
+    else if (ch.source === 'beat') mod = 1.0 - audioState.beat; // pulse on beat start
+    return ch.vol * mod;
+  }
+
+  const t0 = performance.now();
+  function frame(now) {
+    audio.update(now);
+    const s = {
+      time: (now - t0) / 1000,
+      low: audio.smoothLow, mid: audio.smoothMid, high: audio.smoothHigh,
+      bpm: audio.bpm, beat: audio.beatPhase,
+    };
+
+    const anySolo = channels.some(c => c.solo);
+    // Wait until FBOs are ready
+    if (glx.fbos.length < 3) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    // Clear FBO 0 (accumulator) by rendering black to it
+    const blackProg = glx.buildProgram(`precision highp float; void main(){ gl_FragColor = vec4(0.0,0.0,0.0,1.0); }`);
+    if (blackProg.ok) glx.renderToFBO(blackProg.program, 0, s);
+
+    // For each channel: render to FBO 1 (temp), composite into accumulator with ping-pong
+    let accIdx = 0;
+    let tmpIdx = 1;
+    for (let i = 0; i < 4; i++) {
+      const ch = channels[i];
+      if (anySolo && !ch.solo) continue;
+      if (ch.mute) continue;
+      const op = effectiveOpacity(ch, s);
+      if (op <= 0.001) continue;
+      if (!layerPrograms[i]) continue;
+      // Render layer i to tmpIdx
+      glx.renderToFBO(layerPrograms[i], tmpIdx, s);
+      // Composite: write to the OTHER fbo (we need a third or swap)
+      // We need an extra FBO for ping-pong. Use approach: composite reads acc and tmp, writes to a 3rd. But we only have 2.
+      // Solution: alternate. acc=0, tmp=1, dst=ping-back to acc means we'd read & write same fbo. Need 3 FBOs.
+      // Re-architect: build 3 FBOs.
+      // (handled in updated _buildFBOs below)
+      const dstIdx = (accIdx === 0) ? 2 : 0;
+      glx.composite(dstIdx, accIdx, tmpIdx, op, BLEND_MODES.indexOf(ch.blend));
+      accIdx = dstIdx;
+    }
+    glx.blitToScreen(accIdx);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ========== MAIN MODE ==========
+if (IS_OUTPUT) {
+  runOutputMode();
+} else {
+
+const audio = new AudioAnalyzer();
+const outputCanvas = document.getElementById('output-canvas');
+let glx;
+try { glx = new GLContext(outputCanvas); } catch (e) { alert('WebGL unavailable: ' + e.message); throw e; }
+
+// Replace _buildFBOs with 3-FBO version (matches output mode)
+glx._buildFBOs = function(w, h) {
+  const gl = this.gl;
+  for (const f of this.fbos) { gl.deleteFramebuffer(f.fbo); gl.deleteTexture(f.tex); }
+  this.fbos = [];
+  for (let i = 0; i < 3; i++) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    this.fbos.push({ fbo, tex, w, h });
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+};
+
+const channels = defaultChannels();
+const layerPrograms = [null, null, null, null];
+const thumbRenderers = [null, null, null, null];
+
+function compileLayer(idx, code) {
+  const r = glx.buildProgram(code);
+  if (r.ok) layerPrograms[idx] = r.program;
+  return r;
+}
+
+function compileThumb(idx, code) {
+  if (!thumbRenderers[idx]) return false;
+  return thumbRenderers[idx].compile(code);
+}
+
+const state = {
+  chatTarget: 0,
+  apiKey: localStorage.getItem('noct_v2_api_key') || '',
+  snapshots: JSON.parse(localStorage.getItem('noct_v2_snapshots') || '[]'),
+};
+
+// ========== UI: build channel strips ==========
+const CH_COLORS = ['var(--ch1)', 'var(--ch2)', 'var(--ch3)', 'var(--ch4)'];
+
+function buildChannelStrip(idx) {
+  const ch = channels[idx];
+  const wrap = document.createElement('div');
+  wrap.className = 'ch';
+  wrap.style.setProperty('--c', CH_COLORS[idx]);
+  wrap.dataset.idx = idx;
+  wrap.innerHTML = `
+    <div class="ch-head">
+      <span class="ch-num">${idx+1}</span>
+      <span class="ch-name" data-action="target">${ch.name}</span>
+    </div>
+    <div class="ch-thumb">
+      <canvas id="thumb-${idx}"></canvas>
+      <div class="opacity-bar"><div class="opacity-bar-fill"></div></div>
+    </div>
+    <div class="ch-row">
+      <label>VOL</label>
+      <input type="range" class="vol-slider" min="0" max="1" step="0.01" value="${ch.vol}">
+      <span class="vol-num">${(ch.vol*100).toFixed(0)}</span>
+    </div>
+    <div class="ch-row">
+      <label>SRC</label>
+      <select class="tiny-select src-select">
+        ${SOURCES.map(s => `<option value="${s}" ${s===ch.source?'selected':''}>${s.toUpperCase()}</option>`).join('')}
+      </select>
+      <label>BLEND</label>
+      <select class="tiny-select blend-select">
+        ${BLEND_MODES.map(b => `<option value="${b}" ${b===ch.blend?'selected':''}>${b.toUpperCase()}</option>`).join('')}
+      </select>
+    </div>
+    <div class="ch-btns">
+      <button class="ch-btn solo">SOLO</button>
+      <button class="ch-btn mute">MUTE</button>
+      <button class="ch-btn target">CHAT</button>
+    </div>
+  `;
+  return wrap;
+}
+
+const stack = document.getElementById('ch-stack');
+for (let i = 0; i < 4; i++) {
+  stack.appendChild(buildChannelStrip(i));
+}
+
+// Initialize thumb renderers and compile shaders
+for (let i = 0; i < 4; i++) {
+  const c = document.getElementById('thumb-' + i);
+  thumbRenderers[i] = new ThumbRenderer(c);
+  compileLayer(i, channels[i].code);
+  compileThumb(i, channels[i].code);
+}
+
+// Wire up channel controls
+function wireChannel(idx) {
+  const strip = stack.children[idx];
+  strip.querySelector('.vol-slider').addEventListener('input', e => {
+    channels[idx].vol = parseFloat(e.target.value);
+    strip.querySelector('.vol-num').textContent = (channels[idx].vol*100).toFixed(0);
+    bcastChannelParam(idx, { vol: channels[idx].vol });
+  });
+  strip.querySelector('.src-select').addEventListener('change', e => {
+    channels[idx].source = e.target.value;
+    bcastChannelParam(idx, { source: channels[idx].source });
+  });
+  strip.querySelector('.blend-select').addEventListener('change', e => {
+    channels[idx].blend = e.target.value;
+    bcastChannelParam(idx, { blend: channels[idx].blend });
+  });
+  strip.querySelector('.solo').addEventListener('click', () => {
+    channels[idx].solo = !channels[idx].solo;
+    strip.querySelector('.solo').classList.toggle('active', channels[idx].solo);
+    bcastChannelParam(idx, { solo: channels[idx].solo });
+  });
+  strip.querySelector('.mute').addEventListener('click', () => {
+    channels[idx].mute = !channels[idx].mute;
+    strip.querySelector('.mute').classList.toggle('active', channels[idx].mute);
+    strip.classList.toggle('muted', channels[idx].mute);
+    bcastChannelParam(idx, { mute: channels[idx].mute });
+  });
+  strip.querySelector('.target').addEventListener('click', () => setChatTarget(idx));
+  strip.querySelector('[data-action="target"]').addEventListener('click', () => setChatTarget(idx));
+}
+for (let i = 0; i < 4; i++) wireChannel(i);
+
+function setChatTarget(idx) {
+  state.chatTarget = idx;
+  for (let i = 0; i < 4; i++) {
+    stack.children[i].classList.toggle('target', i === idx);
+  }
+  const el = document.getElementById('chat-target');
+  el.innerHTML = `→ <b style="color:${CH_COLORS[idx]}">CH ${idx+1}</b>`;
+}
+setChatTarget(0);
+
+// ========== PRESET BAR ==========
+const presetList = document.getElementById('preset-list');
+PRESETS.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.className = 'preset-chip';
+  b.textContent = p.name;
+  b.onclick = () => {
+    const idx = state.chatTarget;
+    loadShader(idx, p.code, p.name);
+  };
+  presetList.appendChild(b);
+});
+
+function loadShader(idx, code, name) {
+  const r = compileLayer(idx, code);
+  if (!r.ok) {
+    addMsg('sys', `CH${idx+1} compile error: ${r.error}`);
+    return false;
+  }
+  channels[idx].code = code;
+  if (name) channels[idx].name = name;
+  // Update thumb
+  compileThumb(idx, code);
+  // Update strip name
+  stack.children[idx].querySelector('.ch-name').textContent = channels[idx].name;
+  // Broadcast to output
+  bcast({ type: 'shader', idx, code, name: channels[idx].name });
+  return true;
+}
+
+// ========== RESIZE ==========
+function resizeAll() {
+  const out = outputCanvas.parentElement.getBoundingClientRect();
+  glx.resize(out.width, out.height);
+  for (let i = 0; i < 4; i++) {
+    const c = document.getElementById('thumb-' + i);
+    if (c && thumbRenderers[i]) {
+      const r = c.parentElement.getBoundingClientRect();
+      thumbRenderers[i].resize(r.width, r.height);
+    }
+  }
+}
+window.addEventListener('resize', resizeAll);
+resizeAll();
+setTimeout(resizeAll, 100); // re-run after layout settles
+
+// ========== RENDER LOOP ==========
+function effectiveOpacity(ch, audioState) {
+  if (ch.mute) return 0;
+  let mod = 1;
+  if (ch.source === 'low') mod = audioState.low;
+  else if (ch.source === 'mid') mod = audioState.mid;
+  else if (ch.source === 'high') mod = audioState.high;
+  else if (ch.source === 'beat') mod = 1.0 - audioState.beat;
+  return ch.vol * mod;
+}
+
+const t0 = performance.now();
+let fpsCount = 0, fpsLast = performance.now();
+const blackProgRes = glx.buildProgram(`precision highp float; void main(){ gl_FragColor = vec4(0.0,0.0,0.0,1.0); }`);
+
+function frame(now) {
+  audio.update(now);
+  const s = {
+    time: (now - t0) / 1000,
+    low: audio.smoothLow, mid: audio.smoothMid, high: audio.smoothHigh,
+    bpm: audio.bpm, beat: audio.beatPhase,
+  };
+
+  // Render thumbs (independent of FBO setup)
+  for (let i = 0; i < 4; i++) thumbRenderers[i]?.render(s);
+
+  // Skip main composite if FBOs aren't ready yet
+  if (glx.fbos.length < 3) {
+    requestAnimationFrame(frame);
+    return;
+  }
+
+  // Render main composite
+  const anySolo = channels.some(c => c.solo);
+  if (blackProgRes.ok) glx.renderToFBO(blackProgRes.program, 0, s);
+
+  let accIdx = 0;
+  for (let i = 0; i < 4; i++) {
+    const ch = channels[i];
+    if (anySolo && !ch.solo) continue;
+    if (ch.mute) continue;
+    const op = effectiveOpacity(ch, s);
+    // Update opacity bar UI
+    const bar = stack.children[i].querySelector('.opacity-bar-fill');
+    if (bar) bar.style.height = (op * 100) + '%';
+    if (op <= 0.001) continue;
+    if (!layerPrograms[i]) continue;
+    glx.renderToFBO(layerPrograms[i], 1, s);
+    const dstIdx = (accIdx === 0) ? 2 : 0;
+    glx.composite(dstIdx, accIdx, 1, op, BLEND_MODES.indexOf(ch.blend));
+    accIdx = dstIdx;
+  }
+  glx.blitToScreen(accIdx);
+
+  // Meters
+  document.getElementById('m-low').style.width = (s.low*100) + '%';
+  document.getElementById('m-mid').style.width = (s.mid*100) + '%';
+  document.getElementById('m-high').style.width = (s.high*100) + '%';
+  document.getElementById('m-beat').style.width = ((1.0 - s.beat) * 100) + '%';
+  document.getElementById('bpm-readout').textContent = audio.bpm.toFixed(1);
+
+  fpsCount++;
+  if (now - fpsLast > 500) {
+    document.getElementById('fps-badge').textContent = Math.round(fpsCount * 1000 / (now - fpsLast)) + ' FPS';
+    fpsCount = 0; fpsLast = now;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ========== BROADCAST ==========
+let outputAlive = false;
+let outputAliveTimer = null;
+let outputWin = null;
+
+function bcast(msg) { if (BC) BC.postMessage(msg); }
+function bcastChannelParam(idx, params) { bcast({ type: 'channel-param', idx, params }); }
+function bcastFullState() { bcast({ type: 'state', channels }); }
+
+function setOutputStatus(alive) {
+  outputAlive = alive;
+  document.getElementById('out-dot').classList.toggle('on', alive);
+}
+if (BC) {
+  BC.onmessage = (ev) => {
+    if (ev.data?.type === 'output-alive') {
+      setOutputStatus(true);
+      clearTimeout(outputAliveTimer);
+      outputAliveTimer = setTimeout(() => setOutputStatus(false), 6000);
+    } else if (ev.data?.type === 'request-state') {
+      bcastFullState();
+    }
+  };
+  setInterval(() => {
+    if (outputWin && outputWin.closed) { setOutputStatus(false); outputWin = null; }
+    else if (BC) bcast({ type: 'hello' });
+  }, 2000);
+}
+
+// ========== MIC ==========
+const micBtn = document.getElementById('mic-btn');
+const micDot = document.getElementById('mic-dot');
+async function toggleMic() {
+  if (audio.active) {
+    audio.stop();
+    micBtn.textContent = '▶ MIC';
+    micDot.classList.remove('on');
+  } else {
+    micBtn.textContent = '...';
+    const ok = await audio.start();
+    if (ok) { micBtn.textContent = '■ MIC'; micDot.classList.add('on'); }
+    else { micBtn.textContent = '▶ MIC'; addMsg('sys', 'マイクへのアクセスが拒否されました'); }
+  }
+}
+micBtn.addEventListener('click', toggleMic);
+
+// ========== TAP ==========
+document.getElementById('tap-btn').addEventListener('click', () => audio.tap(performance.now()));
+
+// ========== HELP ==========
+document.getElementById('help-btn').addEventListener('click', () => {
+  document.getElementById('help-panel').classList.toggle('show');
+});
+
+// ========== FULLSCREEN ==========
+document.getElementById('fullscreen-btn').addEventListener('click', () => {
+  const wrap = outputCanvas.parentElement;
+  if (!document.fullscreenElement) wrap.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+
+// ========== OUTPUT WINDOW ==========
+document.getElementById('output-btn').addEventListener('click', () => {
+  if (outputWin && !outputWin.closed) { outputWin.focus(); return; }
+  const url = new URL(location.href);
+  url.searchParams.set('mode', 'output');
+  outputWin = window.open(url.toString(), 'noct-output', 'width=1280,height=720,menubar=no,toolbar=no');
+  if (!outputWin) { addMsg('sys', 'ポップアップがブロックされました。許可してください。'); return; }
+  addMsg('sys', '出力ウィンドウを開きました。プロジェクター側にドラッグ → F or ダブルクリックでフルスクリーン。');
+  setTimeout(bcastFullState, 800);
+});
+
+// ========== SNAPSHOTS ==========
+document.getElementById('snapshot-btn').addEventListener('click', () => {
+  const name = prompt('スナップショット名（このセットの全chの状態を保存）:', 'snap-' + Date.now().toString().slice(-5));
+  if (!name) return;
+  const snap = { name, ts: Date.now(), channels: JSON.parse(JSON.stringify(channels)) };
+  state.snapshots.push(snap);
+  if (state.snapshots.length > 20) state.snapshots = state.snapshots.slice(-20);
+  localStorage.setItem('noct_v2_snapshots', JSON.stringify(state.snapshots));
+  addMsg('sys', `スナップショット "${name}" を保存しました`);
+});
+
+// ========== API KEY ==========
+const apiModal = document.getElementById('api-modal');
+const apiKeyInput = document.getElementById('api-key-input');
+const apiDot = document.getElementById('api-dot');
+function updateApiDot() { apiDot.classList.toggle('on', !!state.apiKey); }
+updateApiDot();
+document.getElementById('api-btn').addEventListener('click', () => {
+  apiKeyInput.value = state.apiKey;
+  apiModal.classList.add('open');
+});
+document.getElementById('api-cancel').addEventListener('click', () => apiModal.classList.remove('open'));
+document.getElementById('api-save').addEventListener('click', () => {
+  state.apiKey = apiKeyInput.value.trim();
+  localStorage.setItem('noct_v2_api_key', state.apiKey);
+  apiModal.classList.remove('open');
+  updateApiDot();
+  addMsg('sys', 'APIキーを保存しました');
+});
+
+// ========== CHAT ==========
+const chatLog = document.getElementById('chat-log');
+const chatInput = document.getElementById('chat-input');
+const chatSend = document.getElementById('chat-send');
+const chatMode = document.getElementById('chat-mode');
+
+function addMsg(role, content, code) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const roleLabel = role === 'user' ? 'YOU' : role === 'ai' ? 'NOCT' : 'SYSTEM';
+  div.innerHTML = `<div class="role">${roleLabel}</div>${content}`;
+  if (code) {
+    const pre = document.createElement('pre');
+    pre.textContent = code.length > 400 ? code.slice(0, 400) + '\n...' : code;
+    div.appendChild(pre);
+  }
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+async function sendChat() {
+  const msg = chatInput.value.trim();
+  if (!msg) return;
+  if (!state.apiKey) { addMsg('sys', 'APIキーを設定してください（右下の ⚙ API）'); return; }
+  addMsg('user', `[CH${state.chatTarget+1}] ${msg}`);
+  chatInput.value = '';
+  chatSend.disabled = true;
+  chatSend.textContent = '...';
+  try {
+    const idx = state.chatTarget;
+    const code = await callAI(state.apiKey, msg, chatMode.value, channels[idx].code);
+    const ok = loadShader(idx, code, 'AI');
+    if (ok) addMsg('ai', `CH${idx+1} を更新しました`, code);
+  } catch(e) {
+    addMsg('sys', 'エラー: ' + e.message);
+  } finally {
+    chatSend.disabled = false;
+    chatSend.textContent = 'SEND';
+  }
+}
+chatSend.addEventListener('click', sendChat);
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendChat(); }
+});
+
+// ========== QUICK PROMPTS ==========
+const QUICK = ['もっと暗く','ネオン風','低音で揺らして','モノクロ','ビートで点滅','幾何学','激しく','グリッチ'];
+const qpEl = document.getElementById('quick-prompts');
+QUICK.forEach(q => {
+  const b = document.createElement('button');
+  b.className = 'qp';
+  b.textContent = q;
+  b.onclick = () => { chatInput.value = q; chatInput.focus(); };
+  qpEl.appendChild(b);
+});
+
+// ========== KEYBOARD ==========
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); audio.tap(performance.now()); return; }
+  if (e.key === 'h' || e.key === 'H') { document.getElementById('help-panel').classList.toggle('show'); return; }
+  if (e.key === 'f' || e.key === 'F') { document.getElementById('fullscreen-btn').click(); return; }
+  if (e.key === 'm' || e.key === 'M') { toggleMic(); return; }
+  // 1-4: select chat target
+  const num = parseInt(e.key);
+  if (!isNaN(num) && num >= 1 && num <= 4) { setChatTarget(num-1); return; }
+  // qwer: mute
+  const muteKeys = ['q','w','e','r'];
+  const mi = muteKeys.indexOf(e.key.toLowerCase());
+  if (mi >= 0) { stack.children[mi].querySelector('.mute').click(); return; }
+  // asdf: solo
+  const soloKeys = ['a','s','d','f'];
+  const si = soloKeys.indexOf(e.key.toLowerCase());
+  if (si >= 0) { stack.children[si].querySelector('.solo').click(); return; }
+});
+
+addMsg('sys', 'ようこそ。CH1がデフォルトで再生中。 1-4でCH選択、AIに「CH3に低音で光るネオン作って」のように指示できます。 SOLO/MUTE/VOL/SRC/BLENDで自由に重ねてみて。');
+
+} // end main mode block
+</script>
+</body>
+</html>
