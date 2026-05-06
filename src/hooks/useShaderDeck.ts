@@ -3,10 +3,11 @@
  * one deck's shader, fed by the audio analyzer.
  *
  * This is the bridge between React's DOM and our WebGL world. Mount the
- * canvas, subscribe to deck code changes, render every frame.
+ * canvas, render every frame, and recompile when `code` changes (so the
+ * deck store remains the single source of truth for what's playing).
  *
  * Returns a `compile(code)` function so consumers (preset buttons, AI
- * chat) can swap the shader without going through React state.
+ * chat) can swap the shader manually if they want to bypass the store.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
@@ -21,12 +22,13 @@ export type DeckHandle = {
 
 export function useShaderDeck(args: {
   canvasRef: RefObject<HTMLCanvasElement | null>;
-  initialCode: string;
+  code: string;
   analyzerRef: RefObject<AudioAnalyzer | null>;
 }): RefObject<DeckHandle | null> {
-  const { canvasRef, initialCode, analyzerRef } = args;
+  const { canvasRef, code, analyzerRef } = args;
   const handleRef = useRef<DeckHandle | null>(null);
   const startTimeRef = useRef(0);
+  const lastCompiledRef = useRef<string | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -40,13 +42,18 @@ export function useShaderDeck(args: {
       return;
     }
 
-    const initial = renderer.compile(initialCode);
+    const initial = renderer.compile(code);
     if (!initial.ok) console.error('[deck] initial compile failed:', initial.error);
+    lastCompiledRef.current = code;
 
     startTimeRef.current = performance.now();
 
     const handle: DeckHandle = {
-      compile: (code) => renderer.compile(code),
+      compile: (src) => {
+        const r = renderer.compile(src);
+        if (r.ok) lastCompiledRef.current = src;
+        return r;
+      },
     };
     handleRef.current = handle;
 
@@ -80,9 +87,18 @@ export function useShaderDeck(args: {
       ro.disconnect();
       renderer.dispose();
       handleRef.current = null;
+      lastCompiledRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (lastCompiledRef.current === code) return;
+    const handle = handleRef.current;
+    if (!handle) return;
+    const r = handle.compile(code);
+    if (!r.ok) console.error('[deck] recompile failed:', r.error);
+  }, [code]);
 
   return handleRef;
 }

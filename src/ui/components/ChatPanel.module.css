@@ -28,6 +28,8 @@
 
 .target b { color: var(--accent); }
 
+.targetB b { color: var(--accent-2); }
+
 .log {
   flex: 1;
   overflow-y: auto;

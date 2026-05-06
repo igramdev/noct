@@ -1,17 +1,10 @@
 /**
  * DeckPanel — a single deck (A or B) with thumbnail and preset grid.
  *
- * The thumbnail canvas runs its own ShaderRenderer (low-res). When the
- * user picks a preset or AI generates new code, this deck recompiles and
- * the main OutputView (which mirrors via the deck store) updates too.
- *
- * TODO (feature/decks):
- *  - hook up useShaderDeck and useDeckStore so the thumbnail mirrors
- *    the deck's current code
- *  - render preset grid; on click, call deckStore.setDeck() and emit
- *    'deck.shader-loaded' event
- *  - "Chat → A/B" button: emit 'ui.chat-target-set'
- *  - "Copy GLSL" button: navigator.clipboard.writeText(currentCode)
+ * The thumbnail canvas runs its own ShaderRenderer (low-res). The deck
+ * store is the single source of truth: clicking a preset writes there,
+ * and every subscribed canvas (this thumb + the OutputView pair)
+ * recompiles via useShaderDeck's reactive code prop.
  */
 
 import type { RefObject } from 'react';
@@ -20,6 +13,8 @@ import type { DeckId } from '@contracts/scene.ts';
 import type { AudioAnalyzer } from '@audio/analyzer.ts';
 import { useDeckStore } from '@store/deck-store.ts';
 import { useShaderDeck } from '@hooks/useShaderDeck.ts';
+import { PRESETS } from '@shaders/presets/index.ts';
+import { bus } from '@core/event-bus.ts';
 import styles from './DeckPanel.module.css';
 
 export function DeckPanel(props: {
@@ -29,12 +24,26 @@ export function DeckPanel(props: {
   const { deck, analyzerRef } = props;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const deckState = useDeckStore((s) => s.decks[deck]);
+  const setDeck = useDeckStore((s) => s.setDeck);
 
-  useShaderDeck({
-    canvasRef,
-    initialCode: deckState.code,
-    analyzerRef,
-  });
+  useShaderDeck({ canvasRef, code: deckState.code, analyzerRef });
+
+  const handlePreset = (name: string, code: string): void => {
+    setDeck(deck, { code, name });
+    bus.emit({ type: 'deck.shader-loaded', deck, code, name });
+  };
+
+  const handleSetTarget = (): void => {
+    bus.emit({ type: 'ui.chat-target-set', deck });
+  };
+
+  const handleCopy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(deckState.code);
+    } catch (err) {
+      console.error('[deck-panel] clipboard write failed:', err);
+    }
+  };
 
   return (
     <div className={`${styles.panel} ${styles[`deck${deck}`]}`}>
@@ -48,11 +57,27 @@ export function DeckPanel(props: {
         <canvas ref={canvasRef} />
       </div>
       <div className={styles.presetGrid}>
-        {/* TODO: render PRESETS as buttons */}
+        {PRESETS.map((p) => {
+          const active = deckState.name === p.name;
+          return (
+            <button
+              key={p.name}
+              type="button"
+              className={`${styles.preset} ${active ? styles.active : ''}`}
+              onClick={() => handlePreset(p.name, p.code)}
+            >
+              {p.name}
+            </button>
+          );
+        })}
       </div>
       <div className={styles.actions}>
-        <button>Chat → {deck}</button>
-        <button>Copy GLSL</button>
+        <button type="button" className={styles.actionBtn} onClick={handleSetTarget}>
+          Chat → {deck}
+        </button>
+        <button type="button" className={styles.actionBtn} onClick={handleCopy}>
+          Copy GLSL
+        </button>
       </div>
     </div>
   );

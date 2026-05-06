@@ -1,19 +1,18 @@
 /**
  * Anthropic Messages API client.
  *
- * SECURITY NOTE: This calls the API directly from the browser using the
- * `anthropic-dangerous-direct-browser-access: true` header. This is
- * acceptable for local/personal use but EXPOSES the API key to anything
- * that can read the browser's localStorage or the network tab.
+ * Calls our same-origin Pages Function at `/api/chat`, which proxies to
+ * Anthropic with the server-side API key. The browser never sees the
+ * key, so we no longer need `anthropic-dangerous-direct-browser-access`.
  *
- * Production deployment should route through a server-side proxy. This
- * client should be unchanged — only the URL and auth handling differ.
+ * In dev, `wrangler pages dev` serves both Vite and the Function on the
+ * same port. Use `npm run pages:dev` to run it.
  */
 
 import { buildPrompt, SYSTEM_PROMPT, type AIMode } from './prompts.ts';
 import { parseSceneResponse, stripFences, type SceneShaders } from './parser.ts';
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
+const PROXY_URL = '/api/chat';
 const MODEL = 'claude-sonnet-4-5';
 
 export type AIResult =
@@ -21,7 +20,6 @@ export type AIResult =
   | { kind: 'scene'; shaders: SceneShaders };
 
 export type CallAIArgs = {
-  apiKey: string;
   userMsg: string;
   mode: AIMode;
   currentCode: string;
@@ -30,18 +28,13 @@ export type CallAIArgs = {
 };
 
 export async function callAI(args: CallAIArgs): Promise<AIResult> {
-  const { apiKey, userMsg, mode, currentCode, otherCode, signal } = args;
+  const { userMsg, mode, currentCode, otherCode, signal } = args;
   const { prompt, isSceneMode } = buildPrompt({ mode, userMsg, currentCode, otherCode });
 
-  const res = await fetch(API_URL, {
+  const res = await fetch(PROXY_URL, {
     method: 'POST',
     signal,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
       max_tokens: isSceneMode ? 4000 : 2000,

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "noct",
+  "compatibility_date": "2025-01-01"
+  // `pages_build_output_dir` は意図的に外している:
+  //   - dev では `wrangler pages dev -- npm run dev` の proxy command と衝突する
+  //   - deploy では `npm run pages:deploy` が `./dist` を CLI で明示的に渡している
+  //
+  // Secrets (ANTHROPIC_API_KEY) はここで定義しない:
+  //   - local: `.dev.vars` に書く
+  //   - prod : `wrangler pages secret put ANTHROPIC_API_KEY` か CF ダッシュボード
+}

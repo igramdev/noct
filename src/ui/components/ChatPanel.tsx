@@ -1,33 +1,32 @@
 /**
  * ChatPanel — AI Director chat interface.
  *
- * 4 modes (radio):
- *  - edit: edit current deck's shader
- *  - generate: write a new shader from scratch
- *  - mix: combine A and B into a new shader
- *  - edit-scene: rewrite both A and B as a coordinated scene
- *
- * TODO (feature/ai-chat):
- *  - render message history (user / ai / sys)
- *  - render quick-prompt chips
- *  - on send: callAI(), apply result via deckStore + emit 'ai.request-completed'
- *  - show "..." indicator while waiting
- *  - error handling: show parse failures and compile failures inline
- *  - localStorage-persisted message history (optional)
- *
- * For prompt construction, see @ai/prompts.ts
- * For API call, see @ai/client.ts
+ * Most of the chat plumbing (message log, send flow, modes) lives in the
+ * `feature/ai-chat` branch. This file currently only owns the target
+ * indicator (→ DECK A/B), which is driven by the `ui.chat-target-set`
+ * bus event emitted by DeckPanel buttons.
  */
 
+import { useEffect, useState } from 'react';
+import type { DeckId } from '@contracts/scene.ts';
+import { bus } from '@core/event-bus.ts';
 import styles from './ChatPanel.module.css';
 
 export function ChatPanel(): React.ReactElement {
+  const [target, setTarget] = useState<DeckId>('A');
+
+  useEffect(() => {
+    return bus.on('ui.chat-target-set', (e) => setTarget(e.deck));
+  }, []);
+
   return (
     <div className={`chat-panel ${styles.panel}`}>
       <div className={styles.head}>
         <h3 className={styles.title}>AI Director</h3>
-        <span className={styles.target}>
-          → <b>DECK A</b>
+        <span
+          className={`${styles.target} ${target === 'B' ? styles.targetB : ''}`}
+        >
+          → <b>DECK {target}</b>
         </span>
       </div>
       <div className={styles.log} id="chat-log">

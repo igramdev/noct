@@ -48,8 +48,44 @@
   gap: 3px;
 }
 
+.preset,
+.actionBtn {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 6px 0;
+  font-family: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition: border-color 0.1s, background 0.1s, color 0.1s;
+}
+
+.preset:hover,
+.actionBtn:hover {
+  border-color: var(--ink);
+}
+
+.preset.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #000;
+}
+
+.deckB .preset.active {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: #000;
+}
+
 .actions {
   display: flex;
   gap: var(--sp-1);
   flex-wrap: wrap;
+}
+
+.actionBtn {
+  padding: 5px 8px;
+  flex: 1;
 }
